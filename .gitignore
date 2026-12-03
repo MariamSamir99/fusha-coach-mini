@@ -60,3 +60,7 @@ desktop.ini
 *.log
 .vscode/*.log
 .idea/
+
+runs/baseline/preds.csv
+.venv312/
+member_b/Member_B_Colab.ipynb
