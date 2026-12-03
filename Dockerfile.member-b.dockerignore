@@ -1,0 +1,11 @@
+*
+!requirements.txt
+!member_b/
+!member_b/**
+!member_a/
+!member_a/prepare_dataset.py
+!data/
+!data/splits.csv
+!data/splits.csv.sha256
+member_b/__pycache__/
+member_b/**/__pycache__/
