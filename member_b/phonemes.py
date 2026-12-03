@@ -44,7 +44,7 @@ VOWELS = {"a","aa","A","AA","i","ii","I","II","u","uu","U","UU","e","ee","E","EE
 # E is Arabic ayn in the Halabi inventory, not a vowel; e is a vowel if emitted.
 VOWELS -= {"E","EE"}
 TARGET = {"H":"h","h":"H","S":"s","s":"S"}
-GEMINATES = {"$$":"$","**":"*","<<":"<","^^":"Z","sh":"$","th":"v","^":"Z"}
+GEMINATES = {"$$":"$","**":"*","<<":"<","^^":"v","sh":"$","th":"v","^":"v"}
 def normalize(token):
     if token in GEMINATES:
         return GEMINATES[token]
