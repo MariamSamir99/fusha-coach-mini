@@ -1,0 +1,37 @@
+annotation_symbol,model_token
+SIL,DROP
+آ,< aa
+أ,<
+إ,<
+ا,DROP
+اً,DROP
+ب,b
+ة,DROP
+ت,t
+ث,^
+ج,j
+ح,H
+خ,x
+د,d
+ذ,*
+ر,r
+ز,z
+س,s
+ش,$
+ص,S
+ض,D
+ط,T
+ظ,Z
+ع,E
+غ,g
+ف,f
+ق,q
+ك,k
+ل,l
+لا,l aa
+م,m
+ن,n
+ه,h
+و,DROP
+ى,DROP
+ي,DROP
