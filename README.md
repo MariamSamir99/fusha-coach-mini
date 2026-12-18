@@ -22,7 +22,8 @@ docker build -t fusha-coach-mini .
 docker run --rm -p 7860:7860 fusha-coach-mini
 ```
 
-Open http://localhost:7860, pick a word, record it (or upload a WAV) and press **Check**. The build
+Open http://localhost:7860, pick a word, tap the microphone button, say the word and tap again (or upload
+an audio file); the result appears straight away. The build
 downloads the pinned recogniser once (about 1.3 GB); the container then runs offline. No audio,
 annotation or feature file of the corpus goes into the image.
 
@@ -81,7 +82,7 @@ Docker container returns the same 323 decisions (`member_d/integration_report_do
 | **A** | Data audit, splits, phoneme map | `member_a/` | `data/splits.csv`, `member_a/data_audit_report.md` |
 | **B** | Baseline ASR, alignment, features | `member_b/` | `data/features.parquet`, `runs/baseline/metrics.json` |
 | **C** | Classifier, training curves, evaluation | `member_c/` | `runs/<exp>/`, `runs/final/metrics_test.json` |
-| **D** | Gradio demo, integration, docs | `member_d/` | `app.py`, `member_d/latency.md` |
+| **D** | Web app, integration, docs | `member_d/` | `app.py`, `member_d/latency.md` |
 
 Each member reviews one other member's component before the deadline.
 Review rotation: A→C, B→D, C→A, D→B.
@@ -95,8 +96,9 @@ Review rotation: A→C, B→D, C→A, D→B.
 ├── member_a/            data audit, splits, QA gate
 ├── member_b/            baseline inference, alignment, feature extraction
 ├── member_c/            classifier training, curves, evaluation
-├── member_d/            Gradio app, latency, packaging
-├── app.py               the Gradio demo (Member D)
+├── member_d/            pipeline, integration and app checks, latency
+├── app.py               the web app server (Member D)
+├── web/                 the app's page, style and script
 ├── Dockerfile           CPU image of the demo; requirements-docker.txt pins every package
 ├── run_all.ps1 / .sh    reproduce everything from the frozen split
 ├── data/                raw audio + annotations (NOT committed) + frozen splits.csv
@@ -104,7 +106,7 @@ Review rotation: A→C, B→D, C→A, D→B.
 ├── docs/                reports, phoneme map, decisions log
 ├── requirements.txt     core (pandas, soundfile, sklearn, matplotlib)
 ├── requirements-ml.txt  Member B only (torch, transformers) - needs Python 3.12
-└── requirements-demo.txt Member D only (gradio)
+└── requirements-demo.txt Member D only (web server)
 ```
 
 ---

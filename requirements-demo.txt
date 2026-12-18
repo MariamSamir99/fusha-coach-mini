@@ -1,4 +1,5 @@
-# Member D only: interactive demo (pinned to the versions verified with runs/final).
-# gradio 5.50 is the newest line compatible with transformers 4.57 (huggingface_hub < 1.0).
-gradio==5.50.0
+# Member D only: the web app server (pinned to the versions verified with runs/final).
+fastapi==0.163.2
+uvicorn==0.58.0
+python-multipart==0.0.37
 joblib==1.6.0

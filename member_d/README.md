@@ -7,32 +7,42 @@ that match the report.
 
 | What | Where | Result |
 |---|---|---|
-| App | `app.py` (root) | 16 prompts (H01-H08, S01-S08), record or upload, decision card, tip, waveform with the focus sound shaded, details |
+| App | `app.py` (FastAPI server) + `web/` (page, style, script) | 16 prompts (H01-H08, S01-S08) in two contrast tabs; one-tap recording that stops by itself after 4 s and is checked straight away, or upload; decision banner, probability gauge with the decision line, tip, waveform with the focus sound shaded, replay, details; a clear message for every failure (microphone blocked or missing, empty, silent or unreadable audio, server down) |
+| App check | `member_d/app_check.py` | calls the running app's `POST /api/check` with held-out clips and compares with `runs/final/preds.csv`, plus the error paths |
 | Pipeline used by the app | `member_d/pipeline.py` | imports Member B's `preprocess`, recogniser and feature code and Member C's saved models and decision rule; loads everything once |
 | Integration test | `member_d/integration_test.py` -> `integration_report.md` | all 323 held-out rows: **0 mismatches** against `runs/final/preds.csv` (largest probability difference 2e-16) |
 | Latency | `member_d/latency.md` | mean 280 ms, p95 470 ms per clip on a laptop CPU; recogniser load about 8 s at start-up |
 | Packaging | `Dockerfile`, `requirements-docker.txt`, `.dockerignore` | CPU image, recogniser baked in at build time, runs offline as a non-root user, health check on port 7860 |
-| Docker check | `member_d/integration_report_docker.md` | built from a clean cache (about 5.6 GB on disk, mostly torch and the 1.26 GB recogniser); container healthy, loads in about 5 s; `/check` tested with real clips; all 323 held-out rows give the **same decision** inside the container. Probabilities differ from the Windows-produced `preds.csv` by at most 1.4e-5 (different CPU kernels), so the container run uses `--tol 1e-4` |
+| Docker check | `member_d/integration_report_docker.md` | built from a clean cache (about 5.6 GB on disk, mostly torch and the 1.26 GB recogniser); container healthy, loads in about 5 s; `/api/check` tested with real clips (`member_d/app_check.py`), in WAV, MP3, M4A, WebM and OGG; all 323 held-out rows give the **same decision** inside the container. Probabilities differ from the Windows-produced `preds.csv` by at most 1.4e-5 (different CPU kernels), so the container run uses `--tol 1e-4` |
 
 Run it: `docker build -t fusha-coach-mini .` then `docker run --rm -p 7860:7860 fusha-coach-mini`, or
 `python app.py` in a Python 3.12 environment with `requirements-docker.txt` installed (see the root README).
 Environment variables: `FUSHA_RUNS_DIR` (another trained run), `FUSHA_DEVICE` (`cpu` or `cuda`),
-`GRADIO_SERVER_NAME`, `GRADIO_SERVER_PORT`.
+`FUSHA_HOST`, `FUSHA_PORT` (default 127.0.0.1:7860; the image listens on 0.0.0.0).
 
-The app also exposes the check as an API endpoint (`/check`), which is how the integration was
-exercised from a script:
+HTTP API used by the page (and by `member_d/app_check.py`):
 
-```python
-from gradio_client import Client, handle_file
-Client("http://127.0.0.1:7860/").predict(handle_file("clip.wav"), "H01", api_name="/check")
+- `GET /api/prompts`: the 16 words with the highlighted letter.
+- `POST /api/check` (multipart: `prompt_id`, `audio`): decision, probability, threshold, band, tip,
+  waveform envelope, target position and details; errors come back as `{"error": "..."}` with 4xx/5xx.
+- `GET /healthz`: used by the Docker health check.
+
+```powershell
+python -m member_d.app_check --url http://127.0.0.1:7860 --per-decision 3
 ```
+
+The browser records raw PCM with the Web Audio API and sends a 16-bit WAV, so recording needs no codec
+on the server; uploads in other formats (MP3, M4A, OGG, WebM) are decoded with ffmpeg. Recording needs
+the page at `http://localhost` (or https): browsers block the microphone on plain http from another host.
+`requirements-docker.txt` still installs gradio 5.50.0: the app no longer imports it, but it pins the
+fastapi/uvicorn/python-multipart versions verified here; `requirements-demo.txt` lists them directly.
 
 Design notes:
 
 - The decision is about the **word**, with the evidence centred on the highlighted letter, because
   the corpus labels are word-level (`member_a/label_findings.md`).
 - One clip at a time (batch size 1) in both the app and the evaluation, so the numbers match exactly.
-- Recordings are kept only in Gradio's temporary cache and deleted within about 10 minutes.
+- Recordings are written to a temporary file only while they are scored and deleted straight after; nothing is stored.
 - Arabic inside English text is isolated with `<bdi>`, and the highlighted letter is split into its
   own span with zero-width joiners so it keeps its joined shape and its colour.
 
@@ -51,7 +61,7 @@ Design notes:
 
 | File | Contents |
 |---|---|
-| `app.py` | single-page Gradio app |
+| `app.py`, `web/` | FastAPI server and the single-page interface |
 | `member_d/latency.md` | per-stage timing: preprocess / inference / features / classify |
 | `requirements-demo.txt` | pinned dependencies |
 | demo script | 3-minute walkthrough, including one "uncertain — retry" case |

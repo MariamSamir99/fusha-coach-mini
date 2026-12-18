@@ -8,7 +8,7 @@
 
 <div class="abstract">
 <p><span class="label">Summary.</span> FushaCoach Mini gives a learner one judgement on a spoken Modern Standard Arabic word that practises one of two hard contrasts, <bdi lang="ar">ح</bdi>/<bdi lang="ar">هـ</bdi> (/ħ/ versus /h/) and <bdi lang="ar">ص</bdi>/<bdi lang="ar">س</bdi> (/sˤ/ versus /s/). A frozen wav2vec2 phoneme recogniser decodes the recording, a CTC alignment locates the target consonant, and a small calibrated classifier turns 16 posterior and alignment features into <i>correct</i>, <i>needs practice</i> or <i>uncertain</i>. All choices were made on validation data; the speaker-disjoint test set was evaluated once.</p>
-<p><span class="label">Result.</span> Mean macro-F1 over the two contrasts rose from 0.429 (directly decoded baseline) to 0.503 (+7.3 points); at word level from 0.420 to 0.503 (+8.4 points, 95% speaker-bootstrap CI +2.4 to +13.6). The gain is one-sided: correct words flagged as wrong fell from 54% to 18%, but the share of mispronounced words caught also fell, from 57% to 19%. The system is therefore a conservative tutor, not a sensitive error detector. It runs as a Gradio web app in a CPU Docker image (mean 0.28 s per word) and returns the same decision as the evaluation on all 323 test rows.</p>
+<p><span class="label">Result.</span> Mean macro-F1 over the two contrasts rose from 0.429 (directly decoded baseline) to 0.503 (+7.3 points); at word level from 0.420 to 0.503 (+8.4 points, 95% speaker-bootstrap CI +2.4 to +13.6). The gain is one-sided: correct words flagged as wrong fell from 54% to 18%, but the share of mispronounced words caught also fell, from 57% to 19%. The system is therefore a conservative tutor, not a sensitive error detector. It runs as a web app (FastAPI server and a single-page interface) in a CPU Docker image (mean 0.28 s per word) and returns the same decision as the evaluation on all 323 test rows.</p>
 </div>
 
 # 1. Positioning and research question
@@ -164,13 +164,13 @@ The dominant pattern is consistent with the label audit: when the corpus marks a
 # 7. The working system
 
 <figure>
-<img src="figures/app_screenshot.png" alt="FushaCoach Mini app" style="width:88%">
-<figcaption><b>Figure 7.</b> The Gradio app running from the Docker image, with a held-out test recording of <bdi lang="ar">الحقيقة</bdi> labelled mispronounced. The target letter is highlighted inside the word, the decision card shows the probability and the validation decision line, the tip explains the articulation, and the waveform shades the frames the recogniser assigned to the target.</figcaption>
+<img src="figures/app_screenshot.png" alt="FushaCoach Mini app" style="width:62%">
+<figcaption><b>Figure 7.</b> The web app running from the Docker image, after uploading a held-out test recording of <bdi lang="ar">الحقيقة</bdi> labelled mispronounced. The target letter is highlighted inside the word; the result shows the decision, a gauge with the probability, the validation decision line and the uncertain band, the articulation tip, and the waveform with the frames the recogniser assigned to the target.</figcaption>
 </figure>
 
-**Interface.** The learner picks one of 16 practice words (8 per contrast, chosen by Member A from observed error frequency), records or uploads one word, and receives *correct*, *needs practice* or *uncertain, please retry*, plus one English articulation tip. The wording follows the unit of prediction: "The word was likely mispronounced. Start with the highlighted sound", never "your <bdi lang="ar">ح</bdi> was wrong". Recordings are used only to compute the feedback and are deleted from the server's temporary cache within about 10 minutes.
+**Interface.** The learner picks one of 16 practice words (8 per contrast, chosen by Member A from observed error frequency), taps once to record (recording stops by itself after 4 s and is checked straight away) or uploads a file, and receives *correct*, *needs practice* or *uncertain, try again*, plus one English articulation tip. Every failure (blocked or missing microphone, empty, silent or unreadable audio, server not running) returns a plain-language message instead of an empty screen. The wording follows the unit of prediction: "The word was likely mispronounced. Start with the highlighted sound", never "your <bdi lang="ar">ح</bdi> was wrong". Recordings are written to a temporary file only while they are scored and deleted straight afterwards; nothing is stored.
 
-**Demo equals evaluation.** `member_d/integration_test.py --all` runs all 323 test rows through the demo code path and compares them with the evaluation output. On the evaluation machine: 0 mismatches, largest probability difference 2.2&times;10<sup>&minus;16</sup>. Inside the Docker container (Linux): the same 323 decisions, with probabilities differing by at most 1.4&times;10<sup>&minus;5</sup> because of different CPU kernels.
+**Demo equals evaluation.** `member_d/integration_test.py --all` runs all 323 test rows through the demo code path and compares them with the evaluation output. On the evaluation machine: 0 mismatches, largest probability difference 2.2&times;10<sup>&minus;16</sup>. Inside the Docker container (Linux): the same 323 decisions, with probabilities differing by at most 1.4&times;10<sup>&minus;5</sup> because of different CPU kernels. `member_d/app_check.py` then sends held-out clips through the app's HTTP API exactly as the browser does and gets the same decisions and probabilities.
 
 <table>
 <tr><th>Stage</th><th class="num">Mean (ms)</th><th class="num">p95 (ms)</th></tr>
@@ -182,7 +182,7 @@ The dominant pattern is consistent with the label audit: when the corpus marks a
 </table>
 <div class="tcap"><b>Table 7.</b> Latency, one request at a time on a laptop CPU (8 logical cores), 50 test clips (median 0.58 s of audio). Loading the models takes 8.2 s once at start-up (about 5 s inside the container).</div>
 
-**Packaging.** A CPU Docker image (`python:3.12-slim`, torch 2.15.0 CPU, transformers 4.57.3, scikit-learn 1.9.1, gradio 5.50.0) bakes in the pinned recogniser at build time, runs offline as a non-root user and exposes a health check. It holds no audio, annotation or feature file of the corpus. The image is about 5.6 GB, mostly torch and the 1.26 GB recogniser.
+**Packaging.** A CPU Docker image (`python:3.12-slim`, torch 2.15.0 CPU, transformers 4.57.3, scikit-learn 1.9.1, FastAPI 0.163.2 and uvicorn 0.58.0) bakes in the pinned recogniser at build time, runs offline as a non-root user and exposes a health check. It holds no audio, annotation or feature file of the corpus. The image is about 5.6 GB, mostly torch and the 1.26 GB recogniser.
 
 ```text
 docker build -t fusha-coach-mini .

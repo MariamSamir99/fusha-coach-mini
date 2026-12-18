@@ -24,16 +24,16 @@ RUN python -c "from member_b.model import Recognizer; r = Recognizer('cpu'); pri
 # Member C decision rule and fitted classifiers, Member D pipeline and app, Member A prompts
 COPY member_c/__init__.py member_c/decision.py member_c/
 COPY runs/final/config.json runs/final/model_H.joblib runs/final/model_S.joblib runs/final/
-COPY member_d/__init__.py member_d/pipeline.py member_d/integration_test.py member_d/
+COPY member_d/__init__.py member_d/pipeline.py member_d/integration_test.py member_d/app_check.py member_d/
 COPY docs/prompts.csv docs/
+COPY web/ web/
 COPY app.py .
 
-RUN useradd --create-home --uid 1000 app && mkdir -p /tmp/gradio /tmp/matplotlib && chown -R app /tmp/gradio /tmp/matplotlib
+RUN useradd --create-home --uid 1000 app && mkdir -p /tmp/matplotlib && chown -R app /tmp/matplotlib
 USER app
 
-ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 GRADIO_SERVER_NAME=0.0.0.0 GRADIO_SERVER_PORT=7860 \
-    GRADIO_ANALYTICS_ENABLED=False
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 FUSHA_HOST=0.0.0.0 FUSHA_PORT=7860
 EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/', timeout=8)"
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/healthz', timeout=8)"
 CMD ["python", "app.py"]

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FushaCoach Mini</title>
+<meta name="description" content="Pronunciation feedback on two hard sounds of Modern Standard Arabic.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Ccircle cx='32' cy='32' r='12' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="logo" aria-hidden="true"><span lang="ar">ف</span></div>
+    <div>
+      <h1>FushaCoach Mini</h1>
+      <p>Practise two hard sounds of Modern Standard Arabic and get instant feedback.</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="segmented" id="contrasts" role="tablist" aria-label="Sound contrast"></div>
+
+    <div class="stage">
+      <button class="nav" id="prev" aria-label="Previous word">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="word-wrap">
+        <div class="word" id="word" dir="rtl" lang="ar"></div>
+        <div class="focus" id="focus"></div>
+      </div>
+      <button class="nav" id="next" aria-label="Next word">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+
+    <div class="recorder">
+      <button class="rec" id="rec" aria-label="Start recording">
+        <span class="ring" aria-hidden="true"></span>
+        <svg class="i-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+        <span class="spinner" aria-hidden="true"></span>
+      </button>
+      <div class="status" id="status" role="status">Tap the button, say the word once, tap again</div>
+      <div class="meter" id="meter" aria-hidden="true"><span id="level"></span></div>
+      <label class="upload">
+        <input type="file" id="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.flac,.webm">
+        <span>or upload an audio file</span>
+      </label>
+    </div>
+
+    <section class="result" id="result" hidden aria-live="polite">
+      <div class="banner">
+        <div class="icon" id="icon" aria-hidden="true"></div>
+        <div>
+          <h2 id="title"></h2>
+          <p id="message"></p>
+        </div>
+      </div>
+
+      <div class="block" id="gaugeBlock">
+        <div class="row"><span>Chance the word was mispronounced</span><b id="pct"></b></div>
+        <div class="gauge" aria-hidden="true">
+          <div class="band" id="band"></div>
+          <div class="fill" id="fill"></div>
+          <div class="line" id="line"></div>
+        </div>
+        <div class="row small"><span>0%</span><span id="lineLabel"></span><span>100%</span></div>
+      </div>
+
+      <div class="tip" id="tip"></div>
+
+      <div class="block" id="waveBlock">
+        <div class="row"><span id="waveLabel"></span><button class="play" id="play" type="button">Play</button></div>
+        <canvas id="wave" height="96"></canvas>
+      </div>
+
+      <details class="details" id="detailsBlock">
+        <summary>Technical details</summary>
+        <dl id="details"></dl>
+      </details>
+
+      <div class="actions">
+        <button class="btn ghost" id="again" type="button">Record again</button>
+        <button class="btn primary" id="nextWord" type="button">Next word</button>
+      </div>
+    </section>
+  </section>
+
+  <footer>
+    Research prototype for the DSAI 456 Speech Recognition course, Zewail City. A frozen wav2vec2 phoneme
+    recogniser and a calibrated classifier judge the <b>whole word</b>, mainly from the evidence for the
+    highlighted sound; the training labels are word-level, so other sounds in the word can affect the result.
+    Not a certified assessment. Recordings are scored and deleted straight away; nothing is stored.
+  </footer>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

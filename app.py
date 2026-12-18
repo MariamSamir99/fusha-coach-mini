@@ -1,34 +1,45 @@
-"""FushaCoach Mini - single-page Gradio demo (Member D).
+"""FushaCoach Mini - web app (Member D).
 
 Run from the repo root:  python app.py   then open http://localhost:7860
-Everything the demo decides comes from member_d.pipeline.FushaCoach, which imports
-Member B's preprocessing/features and Member C's saved models and decision rule.
+A small FastAPI server: it serves the single-page interface in web/ and one JSON endpoint,
+POST /api/check. Every decision comes from member_d.pipeline.FushaCoach, which imports Member B's
+preprocessing/features and Member C's saved models and decision rule, so the app cannot drift
+from the evaluated numbers (checked by member_d/integration_test.py and member_d/app_check.py).
 """
 import html
 import os
 import re
+import subprocess
 import sys
+import tempfile
+import threading
 import traceback
-import warnings
+from pathlib import Path
 
-# Gradio 5.50 warns that css/theme move to launch() in 6.0; 5.50's launch() does not accept them yet
-warnings.filterwarnings("ignore", message=r"The '(css|theme)' parameter in the Blocks constructor", category=DeprecationWarning)
-
-import gradio as gr
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
+import uvicorn
+from fastapi import FastAPI, File, Form, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from member_d.pipeline import CONTRAST_INFO, FushaCoach
+
+ROOT = Path(__file__).resolve().parent
+WEB = ROOT / "web"
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+AUDIO_SUFFIXES = {".wav", ".flac", ".ogg", ".oga", ".opus", ".mp3", ".m4a", ".mp4", ".aac", ".webm", ".weba"}
 
 print("Loading the recogniser and the classifiers (once)...", flush=True)
 COACH = FushaCoach(runs_dir=os.getenv("FUSHA_RUNS_DIR"), device=os.getenv("FUSHA_DEVICE", "cpu"))
 print(f"Ready in {COACH.load_seconds:.1f} s", flush=True)
-
 PROMPTS = COACH.prompts
-# Plain-text labels: Latin text always sits between two Arabic runs, so the bidi algorithm keeps the order
-CHOICES = [(f"{r.prompt_id}  ·  {r.arabic}  ·  target letter {r.target_letter}", r.prompt_id) for r in PROMPTS.itertuples()]
+PROMPT_IDS = set(PROMPTS["prompt_id"])
+MODEL_LOCK = threading.Lock()  # one recording at a time, as in the latency measurement
+
+# --------------------------------------------------------------------------- Arabic text helpers
+ZWJ = "\u200d"  # zero-width joiner: keeps the joined letter shapes when the word is split into coloured spans
+RIGHT_JOINING = set("اأإآٱدذرزوؤة")  # letters that never connect to the letter after them
+ARABIC_RUN = re.compile(r"[\u0600-\u06FF]+")
 
 
 def ar(text):
@@ -36,43 +47,18 @@ def ar(text):
     return f'<bdi dir="rtl" lang="ar">{html.escape(text)}</bdi>'
 
 
-ARABIC_RUN = re.compile(r"[\u0600-\u06FF]+")
-
-
-def tip_html(text):
-    """English tip with every Arabic run isolated, so "is هـ. ح needs" keeps its order."""
+def isolate_arabic(text):
+    """English text with every Arabic run isolated, so "is هـ. ح needs" keeps its order."""
     parts, last = [], 0
     for m in ARABIC_RUN.finditer(text):
         parts += [html.escape(text[last:m.start()]), ar(m.group())]
         last = m.end()
     parts.append(html.escape(text[last:]))
-    return f"<p><b>Tip:</b> {''.join(parts)}</p>"
-
-
-DECISION_STYLE = {
-    "waiting": ("Ready", "#1a73e8", "#e8f0fe", "Choose a word, record it, then press Check."),
-    "correct": ("Correct", "#1b7f3b", "#e8f5ec", "The word sounded acceptable."),
-    "needs_practice": ("Needs practice", "#b3261e", "#fdecea", "The word was likely mispronounced. Start with the highlighted sound: it is the one this word practises."),
-    "uncertain": ("Uncertain - please retry", "#5f6368", "#f1f3f4",
-                  "The evidence is too close to the decision line to judge. Record again, clearly and a little slower."),
-}
-
-CSS = """
-.word {font-size: 64px; line-height: 1.4; text-align: center; font-family: 'Noto Naskh Arabic','Amiri','Traditional Arabic',serif;}
-.card {border-radius: 12px; padding: 18px 20px; margin-top: 4px; color: #202124;}
-.card h2 {margin: 0 0 6px 0;}
-.card .muted {color: #5f6368;}
-.muted {color: var(--body-text-color-subdued); font-size: 13px;}
-"""
-
-
-ZWJ = "\u200d"  # zero-width joiner: keeps the joined letter shapes when the word is split into coloured spans
-RIGHT_JOINING = set("اأإآٱدذرزوؤة")  # letters that never connect to the letter after them
-HL_STYLE = "color:#d93025;text-decoration:underline;text-decoration-thickness:3px"
+    return "".join(parts)
 
 
 def highlight(word, target):
-    """Colour every occurrence of the target letter. Browsers shape an Arabic word as one run and ignore a colour
+    """Mark every occurrence of the target letter. Browsers shape an Arabic word as one run and ignore a colour
     set on a single letter inside it, so the word is cut into spans and ZWJ restores the joins at each cut."""
     out = []
     for i, ch in enumerate(word):
@@ -85,120 +71,127 @@ def highlight(word, target):
         after = ZWJ if nxt and nxt != "ء" else ""
         if before:
             out.append(ZWJ)
-        out.append(f'<span class="hl" style="{HL_STYLE}">{before}{html.escape(ch)}{after}</span>')
+        out.append(f'<span class="hl">{before}{html.escape(ch)}{after}</span>')
         if after:
             out.append(ZWJ)
     return "".join(out)
 
 
-def word_html(prompt_id):
-    r = PROMPTS.loc[PROMPTS["prompt_id"] == prompt_id].iloc[0]
-    letters = highlight(r.arabic, r.target_letter)
-    (l1, l2), (i1, i2) = CONTRAST_INFO[r.contrast]["letters"], CONTRAST_INFO[r.contrast]["ipa"]
-    return (f'<div class="word" dir="rtl" lang="ar">{letters}</div>'
-            f'<div class="muted" style="text-align:center">Say the word once. Focus sound: <b>{ar(r.target_letter)}</b>. '
-            f'Contrast: {i1} {ar(l1)} versus {i2} {ar(l2)}</div>')
+# --------------------------------------------------------------------------- response building
+DECISIONS = {
+    "correct": ("Sounds good", "The word sounded acceptable. Move on to the next word, or record it again to confirm."),
+    "needs_practice": ("Needs practice", "The word was likely mispronounced. Start with the highlighted sound: "
+                                          "it is the one this word practises."),
+    "uncertain": ("Not sure, try again", "The evidence is too close to the decision line to judge. "
+                                          "Record again, clearly and a little slower."),
+}
 
 
-def result_html(decision, p_mis=None, threshold=None, message=None):
-    title, fg, bg, text = DECISION_STYLE[decision]
-    body = f'<div style="color:#202124">{html.escape(message or text)}</div>'
-    prob = ""
-    if p_mis is not None:
-        prob = (f'<div style="margin-top:8px;color:#202124">Probability of mispronunciation: '
-                f'<b style="color:#202124">{p_mis:.0%}</b> <span style="color:#5f6368">(decision line {threshold:.0%})</span></div>')
-    return (f'<div class="card" style="background:{bg};border:2px solid {fg};color:#202124">'
-            f'<h2 style="color:{fg}">{title}</h2>{body}{prob}</div>')
+def friendly(error):
+    """Turn a pipeline ValueError into a sentence for the learner (never echo file paths)."""
+    msg = str(error)
+    if msg.startswith("Silent audio"):
+        return "We could not hear anything in that recording. Check that the right microphone is selected and try again."
+    if msg.startswith("Invalid or empty audio"):
+        return "That recording is empty or damaged. Please record again."
+    if "audio format" in msg:
+        return msg
+    return "That recording could not be checked. Please record again, or upload a WAV file."
 
 
-def waveform(res):
-    a = res["audio"]
-    t = np.arange(len(a)) / 16000
-    fig, ax = plt.subplots(figsize=(8, 2.4))
-    ax.plot(t, a, lw=0.6, color="#3c4043")
+def envelope(audio, bins=400):
+    """Min/max per bin of the preprocessed audio, for drawing the waveform in the browser."""
+    a = np.asarray(audio, dtype=np.float32)
+    bins = max(1, min(bins, len(a)))
+    edges = np.linspace(0, len(a), bins + 1).astype(int)
+    lo = [round(float(a[s:e].min()), 3) if e > s else 0.0 for s, e in zip(edges[:-1], edges[1:])]
+    hi = [round(float(a[s:e].max()), 3) if e > s else 0.0 for s, e in zip(edges[:-1], edges[1:])]
+    return {"min": lo, "max": hi}
+
+
+def result_payload(res):
+    title, message = DECISIONS[res["decision"]]
+    found = res["features"]["align_ok"] == 1
     # CTC output is spiky (one or two 20 ms frames per phone), so the span is widened to 60 ms for visibility
     mid = (res["target_start_sec"] + res["target_end_sec"]) / 2
     half = max((res["target_end_sec"] - res["target_start_sec"]) / 2, 0.03)
-    found = res["features"]["align_ok"] == 1
-    label = (f"where the recogniser placed {res['target_letter']}" if found
-             else f"{res['target_letter']} not recognised: gap where it was expected")
-    ax.axvspan(max(mid - half, 0), mid + half, color="#c5221f" if found else "#f29900", alpha=0.3)
-    ax.set(xlabel="seconds", yticks=[], xlim=(0, max(t[-1], 0.1)))
-    ax.set_title("Your recording. Shaded: " + label, fontsize=9, loc="left", color="#c5221f" if found else "#b06000")
-    for s in ["top", "right", "left"]:
-        ax.spines[s].set_visible(False)
-    fig.tight_layout()
-    return fig
-
-
-def details_md(res):
     tm = res["timings"]
-    f = res["features"]
-    return "\n".join([
-        f"- **Model:** {res['model']}, threshold {res['threshold']:.2f}, uncertain band ±{res['band']:.2f}",
-        f"- **Direct-decoding baseline would say:** {'mispronounced' if res['baseline_pred'] else 'correct'}",
-        f"- **Expected phones:** `{res['canonical']}`",
-        f"- **Recognised phones:** `{res['decoded'] or '(nothing)'}`",
-        f"- **Target posterior:** p(correct) = {f['p_correct']:.3f}, p(competitor) = {f['p_competitor']:.3f}",
-        f"- **Latency:** preprocess {tm['preprocess']*1000:.0f} ms · recogniser {tm['inference']*1000:.0f} ms · "
-        f"features {tm['features']*1000:.0f} ms · classifier {tm['classify']*1000:.1f} ms · total {tm['total']*1000:.0f} ms",
-    ])
+    return {
+        "decision": res["decision"], "title": title, "message": message,
+        "p_mis": res["p_mis"], "threshold": res["threshold"], "band": res["band"],
+        "tip_html": isolate_arabic(res["tip_en"]), "target_letter": res["target_letter"],
+        "target_found": found, "target_start": max(mid - half, 0.0), "target_end": mid + half,
+        "duration": res["duration_sec"], "envelope": envelope(res["audio"]),
+        "details": {
+            "model": res["model"],
+            "baseline": "mispronounced" if res["baseline_pred"] else "correct",
+            "expected_phones": res["canonical"], "recognised_phones": res["decoded"] or "(nothing)",
+            "p_correct": res["features"]["p_correct"], "p_competitor": res["features"]["p_competitor"],
+            "latency_ms": {k: round(v * 1000, 1) for k, v in tm.items()},
+        },
+    }
 
 
-def check(audio_path, prompt_id):
-    if not prompt_id:
-        return result_html("waiting", message="Choose a word first."), "", None, ""
-    if not audio_path:
-        return result_html("waiting", message="Record the word with the microphone or upload a file, then press Check."), "", None, ""
-    tip = PROMPTS.loc[PROMPTS["prompt_id"] == prompt_id, "tip_en"].iloc[0]
+# --------------------------------------------------------------------------- app
+app = FastAPI(title="FushaCoach Mini", docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+@app.get("/api/prompts")
+def prompts():
+    contrasts = [{"id": c, "letters": list(info["letters"]), "ipa": list(info["ipa"]),
+                  "label_html": f'{ar(info["letters"][0])} / {ar(info["letters"][1])}',
+                  "pair": f'{info["ipa"][0]} vs {info["ipa"][1]}'}
+                 for c, info in CONTRAST_INFO.items()]
+    items = [{"id": r.prompt_id, "word": r.arabic, "word_html": highlight(r.arabic, r.target_letter),
+              "contrast": r.contrast, "target": r.target_letter, "target_html": ar(r.target_letter)}
+             for r in PROMPTS.itertuples()]
+    return {"contrasts": contrasts, "prompts": items}
+
+
+def error(status, message):
+    return JSONResponse(status_code=status, content={"error": message})
+
+
+@app.post("/api/check")
+def check(prompt_id: str = Form(...), audio: UploadFile = File(...)):
+    if prompt_id not in PROMPT_IDS:
+        return error(400, "Unknown word. Reload the page and choose a word from the list.")
+    data = audio.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        return error(413, "That file is larger than 10 MB. One word needs only a few seconds of audio.")
+    if len(data) < 64:
+        return error(422, "That recording is empty. Please record again.")
+    suffix = Path(audio.filename or "").suffix.lower()
+    suffix = suffix if suffix in AUDIO_SUFFIXES else ".bin"
+    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
     try:
-        res = COACH.predict(audio_path, prompt_id)
+        tmp.write(data)
+        tmp.close()
+        with MODEL_LOCK:
+            res = COACH.predict(tmp.name, prompt_id)
+        return result_payload(res)
     except ValueError as e:
-        return result_html("uncertain", message=f"{e} Please record again."), tip_html(tip), None, ""
+        return error(422, friendly(e))
+    except subprocess.CalledProcessError:
+        return error(422, "That file could not be read as audio. Please upload a WAV, MP3, M4A or OGG recording.")
     except Exception:
         traceback.print_exc(file=sys.stderr)
-        return result_html("uncertain", message="This recording could not be processed. Please record again."), tip_html(tip), None, ""
-    fig = waveform(res)
-    out = (result_html(res["decision"], res["p_mis"], res["threshold"]), tip_html(res["tip_en"]), fig, details_md(res))
-    plt.close(fig)
-    return out
+        return error(500, "That recording could not be checked. Please record again, or upload a WAV file.")
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)  # recordings are never kept
 
-
-def clear():
-    return None, result_html("waiting"), "", None, ""
-
-
-# delete_cache: uploaded and recorded files older than 10 minutes are removed every 10 minutes
-with gr.Blocks(title="FushaCoach Mini", css=CSS, theme=gr.themes.Soft(), delete_cache=(600, 600)) as demo:
-    gr.HTML(f"<h1>FushaCoach Mini</h1><p>Pronunciation feedback for learners of Modern Standard Arabic on two hard contrasts: "
-            f"<b>{ar('ح')}</b> versus <b>{ar('هـ')}</b>, and <b>{ar('ص')}</b> versus <b>{ar('س')}</b>. "
-            "Pick a word, say it, and get one judgement on the word, based mainly on the evidence for the highlighted sound.</p>")
-    with gr.Row():
-        with gr.Column(scale=1):
-            prompt = gr.Dropdown(choices=CHOICES, value=CHOICES[0][1], label="1. Choose a word")
-            word = gr.HTML(word_html(CHOICES[0][1]))
-            audio = gr.Audio(sources=["microphone", "upload"], type="filepath", format="wav",
-                             label="2. Record or upload (one word, 1-3 seconds)")
-            with gr.Row():
-                btn = gr.Button("3. Check pronunciation", variant="primary")
-                again = gr.Button("Try again")
-        with gr.Column(scale=1):
-            result = gr.HTML(result_html("waiting"))
-            tip = gr.HTML()
-            plot = gr.Plot(label="Your recording (shaded = the focus sound)", show_label=False)
-            with gr.Accordion("Details", open=False):
-                details = gr.Markdown()
-    gr.HTML('<div class="muted">Research prototype for the DSAI 456 Speech Recognition course. '
-                "Frozen wav2vec2 phoneme recogniser + calibrated classifier, trained on a word corpus whose labels "
-                "are word-level, so a judgement can be affected by other sounds in the word. Not a certified assessment. "
-                "Recordings are used only to compute the feedback and are deleted from the server's temporary cache within about 10 minutes.</div>")
-
-    prompt.change(word_html, prompt, word).then(clear, None, [audio, result, tip, plot, details])
-    btn.click(check, [audio, prompt], [result, tip, plot, details], api_name="check")
-    again.click(clear, None, [audio, result, tip, plot, details])
 
 if __name__ == "__main__":
-    demo.queue(default_concurrency_limit=1).launch(
-        server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"),
-        server_port=int(os.getenv("GRADIO_SERVER_PORT", "7860")),
-    )
+    uvicorn.run(app, host=os.getenv("FUSHA_HOST", os.getenv("GRADIO_SERVER_NAME", "127.0.0.1")),
+                port=int(os.getenv("FUSHA_PORT", os.getenv("GRADIO_SERVER_PORT", "7860"))), log_level="warning")
