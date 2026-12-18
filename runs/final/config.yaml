@@ -1,0 +1,43 @@
+created_utc: '2026-12-18T15:42:50+00:00'
+git_commit: 4e7edf9d0f66209990016775a8864fadbd0daa38
+split_sha256: 4fddfab74f736daccd53b99f8d956eb2c2a09b17615da633fb3083123fb9aae2
+features_sha256: 22752a3f1b745ca25e21e870ff286839af8532ee54148a42b98b604fe21fdb2d
+baseline_sha256: 1206c3bf7a39271d0c7b5ac656aaaa0cd69f4231fb95cd007c7304f6e1c73b25
+features:
+- p_correct
+- p_competitor
+- margin
+- ratio
+- max_confidence
+- entropy
+- mean_neighbour_confidence
+- align_ok
+- n_del
+- n_ins
+- n_sub
+- target_frames
+- rel_position
+- duration_sec
+- num_frames
+- energy
+seed: 42
+sklearn: 1.9.1
+selection:
+  metric: val average precision (threshold-free; used for C, MLP grid, early stopping
+    and family)
+  mlp_must_beat_logreg_by: 0.01
+  threshold: argmax val macro-F1, ties -> closest to 0.5
+  abstention: largest val macro-F1 on answered rows with coverage >= 0.85, ties ->
+    smallest band
+contrasts:
+  H:
+    model_file: model_H.joblib
+    model: MLP(hidden=(64,), alpha=0.001, lr=0.003, epoch=9)
+    threshold: 0.72
+    abstention_band: 0.03
+  S:
+    model_file: model_S.joblib
+    model: LogReg(C=0.01)
+    threshold: 0.62
+    abstention_band: 0.0
+test_evaluated: true
