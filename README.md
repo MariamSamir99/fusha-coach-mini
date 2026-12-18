@@ -13,6 +13,64 @@ conservative (abstaining) feedback. Two contrasts are targeted: /ħ/ vs /h/ (ح 
 
 ---
 
+## Run the demo
+
+**Docker (recommended, CPU only, nothing else to install):**
+
+```powershell
+docker build -t fusha-coach-mini .
+docker run --rm -p 7860:7860 fusha-coach-mini
+```
+
+Open http://localhost:7860, pick a word, record it (or upload a WAV) and press **Check**. The build
+downloads the pinned recogniser once (about 1.3 GB); the container then runs offline. No audio,
+annotation or feature file of the corpus goes into the image.
+
+**Without Docker (Python 3.12):**
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements-docker.txt
+python app.py
+```
+
+**Reproduce every number** (needs the corpus in `data/raw`, see `member_b/prepare_local_data.py`):
+`.\run_all.ps1` on Windows or `bash run_all.sh` elsewhere. It runs the tests, Member B's baseline and
+features, Member C's training (skipped once the test set has been evaluated, see below), the
+integration test and finally the app.
+
+---
+
+## Week-10 status (2026-12-18)
+
+The integrated system runs on the word corpus and the frozen split (`docs/decisions.md`).
+
+| Stage | Command | Output |
+|---|---|---|
+| B: recogniser, alignment, 16 features, baseline | `python -m member_b.run_baseline --batch-size 1 --device cpu` | `data/features_targets.parquet`, `runs/baseline/metrics.json` |
+| C: classifier, curves, single test run | `python -m member_c.train_words [--final-test]` | `runs/final/` (models, `metrics_*.json`, `comparison.md`, `curves.png`) |
+| D: demo pipeline and app | `python app.py` | http://localhost:7860 |
+| D: demo equals evaluation | `python -m member_d.integration_test --all --latency 50` | `member_d/integration_report.md`, `member_d/latency.md` |
+
+**Held-out test, word level** (292 recordings from 17 unseen speakers, 42 labelled mispronounced),
+from `runs/final/comparison.md`:
+
+| | Direct-decoding baseline | Calibrated classifier |
+|---|---|---|
+| Macro-F1 | 0.420 | 0.503 (+8.4 pp, 95% CI +2.4 to +13.6) |
+| False rejection of correct words | 0.54 | 0.18 |
+| Recall on mispronounced words | 0.57 | 0.19 |
+| F1 on the error class | 0.24 | 0.17 |
+
+The gain is real but one-sided: the classifier stops rejecting most correct learners, and in
+exchange it catches fewer errors. Label noise caps what any model can reach on this corpus (Member A
+estimates F1 near 0.75-0.80 at best). The demo returns exactly the decisions in
+`runs/final/preds.csv` (323 of 323 held-out rows), in about 0.3 s per clip on a laptop CPU.
+
+---
+
 ## Team ownership
 
 | Member | Area | Folder | Main artefacts |
@@ -35,6 +93,9 @@ Review rotation: A→C, B→D, C→A, D→B.
 ├── member_b/            baseline inference, alignment, feature extraction
 ├── member_c/            classifier training, curves, evaluation
 ├── member_d/            Gradio app, latency, packaging
+├── app.py               the Gradio demo (Member D)
+├── Dockerfile           CPU image of the demo; requirements-docker.txt pins every package
+├── run_all.ps1 / .sh    reproduce everything from the frozen split
 ├── data/                raw audio + annotations (NOT committed) + frozen splits.csv
 ├── runs/                one folder per experiment: config, metrics, curves
 ├── docs/                reports, phoneme map, decisions log
