@@ -45,6 +45,8 @@ integration test and finally the app.
 
 ## Week-10 status (2026-12-18)
 
+**Report:** [`docs/report/FushaCoach_Mini_Week10_Report.pdf`](docs/report/FushaCoach_Mini_Week10_Report.pdf) (source `docs/report/report.md`; rebuild instructions in `docs/report/report.css`).
+
 The integrated system runs on the word corpus and the frozen split (`docs/decisions.md`).
 
 | Stage | Command | Output |
