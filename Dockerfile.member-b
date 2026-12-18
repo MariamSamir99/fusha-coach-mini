@@ -1,0 +1,13 @@
+# CPU-only reproducible baseline runner. Model and corpus are downloaded at runtime,
+# never baked into the image. Mount data/ and runs/ to persist private artifacts.
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt requirements.txt
+COPY member_b/requirements.txt member_b/requirements.txt
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt -r member_b/requirements.txt
+COPY member_b member_b
+COPY member_a/prepare_dataset.py member_a/prepare_dataset.py
+COPY data/splits.csv data/splits.csv.sha256 data/
+RUN python -m pytest member_b/tests -q
+CMD ["python","-m","member_b.run_baseline","--device","cpu","--batch-size","2"]

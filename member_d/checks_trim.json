@@ -1,0 +1,30 @@
+{
+ "table": [
+  {
+   "condition": "clean",
+   "H macro-F1": 0.7528675703858185,
+   "S macro-F1": 0.597368945585011,
+   "mean": 0.6751182579854147,
+   "median length s": 0.63,
+   "word check passes": 0.37222222222222223
+  },
+  {
+   "condition": "noisy",
+   "H macro-F1": 0.15872048124212496,
+   "S macro-F1": 0.34027453773052085,
+   "mean": 0.2494975094863229,
+   "median length s": 2.8733125,
+   "word check passes": 0.4638888888888889
+  },
+  {
+   "condition": "noisy+trim",
+   "H macro-F1": 0.7619628380802066,
+   "S macro-F1": 0.4855687606112054,
+   "mean": 0.623765799345706,
+   "median length s": 0.815,
+   "word check passes": 0.4166666666666667
+  }
+ ],
+ "clean_untouched": 0.8388888888888889,
+ "n_clips": 330
+}
