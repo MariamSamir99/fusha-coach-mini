@@ -75,7 +75,11 @@ class FushaCoach:
                 raise ValueError("This audio format cannot be read. Please upload a WAV, FLAC, OGG or MP3 file.")
             tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
             tmp.close()
-            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(path), tmp.name], check=True)
+            try:
+                subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(path), tmp.name], check=True)
+            except BaseException:
+                Path(tmp.name).unlink(missing_ok=True)  # a failed decode must not leave a copy behind
+                raise
             return tmp.name, tmp.name
 
     def check_word(self, logits, text):
