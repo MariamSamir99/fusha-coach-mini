@@ -48,6 +48,7 @@ def tip_html(text):
     parts.append(html.escape(text[last:]))
     return f"<p><b>Tip:</b> {''.join(parts)}</p>"
 
+
 DECISION_STYLE = {
     "waiting": ("Ready", "#1a73e8", "#e8f0fe", "Choose a word, record it, then press Check."),
     "correct": ("Correct", "#1b7f3b", "#e8f5ec", "The word sounded acceptable."),
