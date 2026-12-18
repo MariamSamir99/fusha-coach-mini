@@ -3,6 +3,49 @@
 Turns the pipeline into something that runs in front of the class, with numbers
 that match the report.
 
+## Status (2026-12-18): done, verified
+
+| What | Where | Result |
+|---|---|---|
+| App | `app.py` (root) | 16 prompts (H01-H08, S01-S08), record or upload, decision card, tip, waveform with the focus sound shaded, details |
+| Pipeline used by the app | `member_d/pipeline.py` | imports Member B's `preprocess`, recogniser and feature code and Member C's saved models and decision rule; loads everything once |
+| Integration test | `member_d/integration_test.py` -> `integration_report.md` | all 323 held-out rows: **0 mismatches** against `runs/final/preds.csv` (largest probability difference 2e-16) |
+| Latency | `member_d/latency.md` | mean 280 ms, p95 470 ms per clip on a laptop CPU; recogniser load about 8 s at start-up |
+| Packaging | `Dockerfile`, `requirements-docker.txt`, `.dockerignore` | CPU image, recogniser baked in at build time, runs offline as a non-root user, health check on port 7860 |
+
+Run it: `docker build -t fusha-coach-mini .` then `docker run --rm -p 7860:7860 fusha-coach-mini`, or
+`python app.py` in a Python 3.12 environment with `requirements-docker.txt` installed (see the root README).
+Environment variables: `FUSHA_RUNS_DIR` (another trained run), `FUSHA_DEVICE` (`cpu` or `cuda`),
+`GRADIO_SERVER_NAME`, `GRADIO_SERVER_PORT`.
+
+The app also exposes the check as an API endpoint (`/check`), which is how the integration was
+exercised from a script:
+
+```python
+from gradio_client import Client, handle_file
+Client("http://127.0.0.1:7860/").predict(handle_file("clip.wav"), "H01", api_name="/check")
+```
+
+Design notes:
+
+- The decision is about the **word**, with the evidence centred on the highlighted letter, because
+  the corpus labels are word-level (`member_a/label_findings.md`).
+- One clip at a time (batch size 1) in both the app and the evaluation, so the numbers match exactly.
+- Recordings are kept only in Gradio's temporary cache and deleted within about 10 minutes.
+- Arabic inside English text is isolated with `<bdi>`, and the highlighted letter is split into its
+  own span with zero-width joiners so it keeps its joined shape and its colour.
+
+## Demo script (3 minutes)
+
+1. Open the app, point at the two contrasts and the highlighted letter.
+2. A clean take of H04 مرحباً: **Correct**; show the shaded sound and the details.
+3. A take labelled mispronounced, e.g. of H02 الذهاب: **Needs practice** with the tip.
+4. A take near the decision line: **Uncertain, please retry** (the abstention band).
+   Ready-made examples for steps 2-4: rows of `runs/final/preds.csv` whose `text` matches a prompt,
+   filtered by `decision` (the audio stays in `data/raw`, it is not in the repo).
+5. Close on the numbers: fewer false rejections than the baseline, fewer errors caught, and why
+   (`runs/final/comparison.md`).
+
 ## Deliverables
 
 | File | Contents |
@@ -32,14 +75,15 @@ that match the report.
 
 Run 10 real files through the app and diff against `runs/*/preds.csv`.
 Any mismatch is a bug in the demo, not in the model.
+Done with every held-out row instead of 10: `python -m member_d.integration_test --all` (default: a fixed 10-clip sample).
 
 ## Packaging checklist
 
-- [ ] `pip install -r requirements.txt -r requirements-demo.txt` on a clean machine
-- [ ] `python app.py` starts without warnings
-- [ ] no audio, no gated files, no `*.parquet` committed
-- [ ] `.gitignore` still covers `data/raw/` and `data/annotations.csv`
-- [ ] latency figures recorded (mean and p95)
+- [x] clean install: the Docker image builds from `requirements-docker.txt` alone
+- [x] `python app.py` starts without warnings
+- [x] no audio, no gated files, no `*.parquet` committed
+- [x] `.gitignore` still covers `data/raw/` and `data/annotations.csv`
+- [x] latency figures recorded (mean and p95)
 
 ## Review duty
 

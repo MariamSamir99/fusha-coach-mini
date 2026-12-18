@@ -1,2 +1,4 @@
-# Member D only: interactive demo.
-gradio>=4.44
+# Member D only: interactive demo (pinned to the versions verified with runs/final).
+# gradio 5.50 is the newest line compatible with transformers 4.57 (huggingface_hub < 1.0).
+gradio==5.50.0
+joblib==1.6.0
