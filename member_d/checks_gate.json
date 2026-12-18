@@ -1,0 +1,32 @@
+{
+ "table": [
+  {
+   "split": "train",
+   "right word said correctly passes": 0.5405405405405406,
+   "right word mispronounced passes": 0.2004950495049505,
+   "other word (in the app's list) rejected": 0.9901983131980853,
+   "other word (not in the list) rejected": 0.9845680419421017,
+   "clear clips: right word passes": 0.9544419134396356,
+   "clear clips: other word (in list) rejected": 0.9947908686992493,
+   "clear clips: other word (not in list) rejected": 0.9901945763750575,
+   "clips": 2957,
+   "wrong-word pairs": 43870,
+   "clear clips": 439
+  },
+  {
+   "split": "val",
+   "right word said correctly passes": 0.4257075471698113,
+   "right word mispronounced passes": 0.11029411764705882,
+   "other word (in the app's list) rejected": 0.9886986301369863,
+   "other word (not in the list) rejected": 0.9841780821917808,
+   "clear clips: right word passes": 0.9693877551020408,
+   "clear clips: other word (in list) rejected": 0.9945205479452055,
+   "clear clips: other word (not in list) rejected": 0.9904109589041096,
+   "clips": 984,
+   "wrong-word pairs": 14600,
+   "clear clips": 98
+  }
+ ],
+ "floor": -3.365401555120945,
+ "margin": 0.25
+}

@@ -13,6 +13,7 @@
     correct: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     needs_practice: '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg>',
     uncertain: '<svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.1-1.5 2.1M12 17.5h.01"/></svg>',
+    wrong_word: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     error: '<svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg>',
   };
 
@@ -178,7 +179,10 @@
     $("icon").innerHTML = ICONS[r.decision];
     $("title").textContent = r.title;
     $("message").textContent = r.message;
-    ["gaugeBlock", "tip", "waveBlock", "detailsBlock"].forEach((id) => { $(id).hidden = false; });
+    // a recording that did not sound like the word is not scored: no gauge, no tip
+    const scored = r.decision !== "wrong_word";
+    ["gaugeBlock", "tip"].forEach((id) => { $(id).hidden = !scored; });
+    ["waveBlock", "detailsBlock"].forEach((id) => { $(id).hidden = false; });
 
     $("pct").textContent = pct(r.p_mis);
     $("fill").style.width = pct(r.p_mis);
@@ -189,13 +193,18 @@
     $("lineLabel").textContent = `decision line ${pct(r.threshold)}` + (r.band > 0 ? ` (unsure within ±${pct(r.band)})` : "");
 
     $("tip").innerHTML = `<b>Tip</b>&nbsp; ${r.tip_html}`;
-    $("waveLabel").innerHTML = r.target_found
+    $("waveLabel").innerHTML = !scored ? "Your recording"
+      : r.target_found
       ? `Your recording. Shaded: where the recogniser heard ${p.target_html}`
       : `Your recording. ${p.target_html} was not recognised; shaded where it was expected`;
     drawWave();
 
-    const d = r.details; const ms = d.latency_ms;
+    const d = r.details; const ms = d.latency_ms; const wc = r.word_check;
     $("details").innerHTML = [
+      ...(wc ? [["Word check", `${wc.passed ? "passed" : "not the word"} (score ${wc.score.toFixed(2)}; closest other word `
+        + `<bdi dir="rtl" lang="ar">${esc(wc.closest_other)}</bdi> ${wc.closest_other_score.toFixed(2)})`]] : []),
+      ...(r.trimmed ? [["Silence", "trimmed before scoring"]] : []),
+      ...(scored ? [] : [["Letter score (not used)", pct(r.p_mis)]]),
       ["Model", d.model],
       ["Decision line", `${r.threshold.toFixed(2)}, unsure band ±${r.band.toFixed(2)}`],
       ["Baseline would say", d.baseline],

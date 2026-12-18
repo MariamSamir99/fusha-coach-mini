@@ -1,7 +1,11 @@
 """Member D - check the running web app end to end through its HTTP API.
 
-Sends held-out recordings to POST /api/check exactly as the browser does and compares each answer with
-runs/final/preds.csv (same decision, probability within --tol). Also checks the error paths.
+Sends held-out recordings to POST /api/check exactly as the browser does.
+- Recordings the word check lets through and the silence trim leaves untouched must get the same
+  decision and probability as runs/final/preds.csv (within --tol): the guards add a step, they do
+  not change the evaluated classifier.
+- The same recordings sent with a different word must come back as "wrong_word".
+- The error paths answer with a clear message.
 
     python -m member_d.app_check --url http://127.0.0.1:7860 --per-decision 3
 Needs the corpus in data/raw (or --audio-dir) and runs/final/preds.csv. Standard library only.
@@ -45,22 +49,48 @@ def main():
     ap.add_argument("--per-decision", type=int, default=3)
     ap.add_argument("--tol", type=float, default=1e-4)
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
     base = args.url.rstrip("/")
 
     with urllib.request.urlopen(base + "/api/prompts", timeout=30) as r:
         prompts = pd.DataFrame(json.loads(r.read())["prompts"])
     preds = pd.read_csv(args.preds, keep_default_na=False)
     rows = preds.merge(prompts, left_on=["text", "contrast"], right_on=["word", "contrast"])
-    picks = pd.concat([rows[rows.decision == d].head(args.per_decision) for d in ("correct", "needs_practice", "uncertain")])
-
     failures = 0
-    for r in picks.itertuples():
+    picks = []
+    for d in ("correct", "needs_practice", "uncertain"):
+        # only 7 test rows are "uncertain" at all, so one comparable clip is enough there
+        need = 1 if d == "uncertain" else args.per_decision
+        found = 0
+        for r in rows[rows.decision == d].head(40).itertuples():
+            audio = Path(args.audio_dir) / r.audio_path
+            status, body = post(base + "/api/check", {"prompt_id": r.id}, audio.name, audio.read_bytes())
+            wc = body.get("word_check") or {}
+            if status == 200 and (body.get("trimmed") or not wc.get("passed")):
+                continue  # held back by a guard: not comparable with the evaluated run
+            ok = status == 200 and body.get("decision") == r.decision and abs(body.get("p_mis", -1) - float(r.p_mis)) <= args.tol
+            failures += not ok
+            print(f"{r.id} {r.decision:<15} expected p={float(r.p_mis):.4f} | app {status} {body.get('decision')} "
+                  f"p={body.get('p_mis', float('nan')):.4f} | {'OK' if ok else 'MISMATCH'}")
+            picks.append(r)
+            found += 1
+            if found == need:
+                break
+        if found < need:
+            failures += 1
+            print(f"only {found} {d} clips passed the word check | NOT ENOUGH")
+    picks = pd.DataFrame(picks)
+
+    # the same recordings, sent while a different word is shown
+    words = dict(zip(prompts.id, prompts.word))
+    for k, r in enumerate(picks.head(6).itertuples()):
+        others = [p for p in prompts.id if words[p] != r.text]
+        other = others[(5 * k + 3) % len(others)]
         audio = Path(args.audio_dir) / r.audio_path
-        status, body = post(base + "/api/check", {"prompt_id": r.id}, audio.name, audio.read_bytes())
-        ok = status == 200 and body.get("decision") == r.decision and abs(body.get("p_mis", -1) - float(r.p_mis)) <= args.tol
+        status, body = post(base + "/api/check", {"prompt_id": other}, audio.name, audio.read_bytes())
+        ok = status == 200 and body.get("decision") == "wrong_word"
         failures += not ok
-        print(f"{r.id} {r.decision:<15} expected p={float(r.p_mis):.4f} | app {status} {body.get('decision')} "
-              f"p={body.get('p_mis', float('nan')):.4f} | {'OK' if ok else 'MISMATCH'}")
+        print(f"{r.id} clip sent as {other}: {status} {body.get('decision')} | {'OK' if ok else 'NOT REJECTED'}")
 
     sample = Path(args.audio_dir) / picks.iloc[0].audio_path
     checks = [

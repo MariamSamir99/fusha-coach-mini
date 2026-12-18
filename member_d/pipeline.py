@@ -20,6 +20,8 @@ from member_b.extract_features import FEATURES, features_from_logits
 from member_b.model import Recognizer
 from member_b.preprocess import SAMPLE_RATE, preprocess
 from member_c.decision import decide
+from member_b.phonemes import canonical
+from member_d import checks
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -54,6 +56,8 @@ class FushaCoach:
         self.prompts = load_prompts() if prompts is None else prompts
         t = time.perf_counter()
         self.recognizer = Recognizer(device)
+        self._cols = checks.reduced_columns(self.recognizer.vocab, self.recognizer.blank)
+        self._lexicon = checks.lexicon()
         self.load_seconds = time.perf_counter() - t
 
     # ------------------------------------------------------------------ audio input
@@ -74,8 +78,15 @@ class FushaCoach:
             subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(path), tmp.name], check=True)
             return tmp.name, tmp.name
 
+    def check_word(self, logits, text):
+        """Did the recording sound like `text` rather than another word? See member_d/checks.py."""
+        shown = " ".join(canonical(text))
+        keys = list(dict.fromkeys([shown] + self._lexicon))
+        sc = checks.word_scores(logits, [k.split() for k in keys], *self._cols)
+        return checks.word_check(dict(zip(keys, sc)), shown)
+
     # ------------------------------------------------------------------ prediction
-    def predict_word(self, path, text, contrast):
+    def predict_word(self, path, text, contrast, guards=False):
         """Score one recording of `text` on one contrast. Returns a dict with timings."""
         if contrast not in self.models:
             raise ValueError(f"No model for contrast {contrast!r}")
@@ -84,6 +95,9 @@ class FushaCoach:
         try:
             t0 = time.perf_counter()
             audio = preprocess(src)
+            trimmed = False
+            if guards:  # live recordings only; see member_d/checks.py
+                audio, trimmed = checks.trim_speech(audio)
             t1 = time.perf_counter()
             logits = self.recognizer.infer([audio])[0]
             t2 = time.perf_counter()
@@ -94,6 +108,11 @@ class FushaCoach:
             x = np.array([[feats[k] for k in FEATURES]], dtype=float)
             p = float(m["pipeline"].predict_proba(x)[0, 1])
             pred, abstain, decision = decide(p, m["threshold"], m["band"])
+            word = None
+            if guards:
+                word = self.check_word(logits, text)
+                if not word["passed"]:
+                    decision = "wrong_word"
             t4 = time.perf_counter()
         finally:
             if tmp:
@@ -112,14 +131,14 @@ class FushaCoach:
             "target_end_sec": base["target_frame_end"] * sec_per_frame,
             "features": {k: float(feats[k]) for k in FEATURES},
             "audio": audio, "duration_sec": len(audio) / SAMPLE_RATE,
-            "timings": timings,
+            "timings": timings, "trimmed": trimmed, "word_check": word,
         }
 
-    def predict(self, path, prompt_id):
+    def predict(self, path, prompt_id, guards=False):
         row = self.prompts.loc[self.prompts["prompt_id"] == prompt_id]
         if row.empty:
             raise ValueError(f"Unknown prompt {prompt_id!r}")
         r = row.iloc[0]
-        out = self.predict_word(path, r["arabic"], r["contrast"])
+        out = self.predict_word(path, r["arabic"], r["contrast"], guards=guards)
         out.update({"prompt_id": prompt_id, "target_letter": r["target_letter"], "tip_en": r["tip_en"]})
         return out

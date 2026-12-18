@@ -7,8 +7,9 @@ that match the report.
 
 | What | Where | Result |
 |---|---|---|
-| App | `app.py` (FastAPI server) + `web/` (page, style, script) | 16 prompts (H01-H08, S01-S08) in two contrast tabs; one-tap recording that stops by itself after 4 s and is checked straight away, or upload; decision banner, probability gauge with the decision line, tip, waveform with the focus sound shaded, replay, details; a clear message for every failure (microphone blocked or missing, empty, silent or unreadable audio, server down) |
-| App check | `member_d/app_check.py` | calls the running app's `POST /api/check` with held-out clips and compares with `runs/final/preds.csv`, plus the error paths |
+| App | `app.py` (FastAPI server) + `web/` (page, style, script) | 16 prompts (H01-H08, S01-S08) in two contrast tabs; one-tap recording that stops by itself after 4 s and is checked straight away, or upload; decision banner, probability gauge with the decision line, tip, waveform with the focus sound shaded, replay, details; a clear message for every failure (microphone blocked or missing, empty, silent or unreadable audio, server down); a recording that does not sound like the shown word gets "That did not sound like the word" instead of a score |
+| Live-recording guards | `member_d/checks.py`, set by `member_d/calibrate_checks.py` -> `checks_report.md` | before scoring a live recording the app (1) cuts the silence and room noise around it, so it looks like the short corpus clips, and (2) checks that the shown word explains the recording better than every other word it knows. Fitted on train only, measured on validation; the classifier, its thresholds and the test results are unchanged |
+| App check | `member_d/app_check.py` | calls the running app's `POST /api/check` with held-out clips: clips the guards let through must match `runs/final/preds.csv` (decision and probability); the same clips sent while another word is shown must come back as `wrong_word`; plus the error paths |
 | Pipeline used by the app | `member_d/pipeline.py` | imports Member B's `preprocess`, recogniser and feature code and Member C's saved models and decision rule; loads everything once |
 | Integration test | `member_d/integration_test.py` -> `integration_report.md` | all 323 held-out rows: **0 mismatches** against `runs/final/preds.csv` (largest probability difference 2e-16) |
 | Latency | `member_d/latency.md` | mean 280 ms, p95 470 ms per clip on a laptop CPU; recogniser load about 8 s at start-up |
@@ -23,8 +24,9 @@ Environment variables: `FUSHA_RUNS_DIR` (another trained run), `FUSHA_DEVICE` (`
 HTTP API used by the page (and by `member_d/app_check.py`):
 
 - `GET /api/prompts`: the 16 words with the highlighted letter.
-- `POST /api/check` (multipart: `prompt_id`, `audio`): decision, probability, threshold, band, tip,
-  waveform envelope, target position and details; errors come back as `{"error": "..."}` with 4xx/5xx.
+- `POST /api/check` (multipart: `prompt_id`, `audio`): decision (`correct`, `needs_practice`,
+  `uncertain` or `wrong_word`), probability, threshold, band, tip, waveform envelope, target position,
+  `trimmed`, `word_check` and details; errors come back as `{"error": "..."}` with 4xx/5xx.
 - `GET /healthz`: used by the Docker health check.
 
 ```powershell

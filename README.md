@@ -23,7 +23,8 @@ docker run --rm -p 7860:7860 fusha-coach-mini
 ```
 
 Open http://localhost:7860, pick a word, tap the microphone button, say the word and tap again (or upload
-an audio file); the result appears straight away. The build
+an audio file); the result appears straight away. If the recording does not sound like the word on the
+screen, the app says so instead of scoring it (`member_d/checks.py`). The build
 downloads the pinned recogniser once (about 1.3 GB); the container then runs offline. No audio,
 annotation or feature file of the corpus goes into the image.
 

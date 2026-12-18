@@ -4,7 +4,8 @@ Run from the repo root:  python app.py   then open http://localhost:7860
 A small FastAPI server: it serves the single-page interface in web/ and one JSON endpoint,
 POST /api/check. Every decision comes from member_d.pipeline.FushaCoach, which imports Member B's
 preprocessing/features and Member C's saved models and decision rule, so the app cannot drift
-from the evaluated numbers (checked by member_d/integration_test.py and member_d/app_check.py).
+from the evaluated numbers (checked by member_d/integration_test.py and member_d/app_check.py). For live
+recordings two guards from member_d/checks.py run first: silence trim and the word check.
 """
 import html
 import os
@@ -22,6 +23,7 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from member_b.phonemes import LEXICON, canonical
 from member_d.pipeline import CONTRAST_INFO, FushaCoach
 
 ROOT = Path(__file__).resolve().parent
@@ -78,7 +80,14 @@ def highlight(word, target):
 
 
 # --------------------------------------------------------------------------- response building
+# pronunciation -> one Arabic spelling, to name the closest other word in the technical details
+KNOWN_WORDS = {}
+for _w in LEXICON:
+    KNOWN_WORDS.setdefault(" ".join(canonical(_w)), _w)
+
 DECISIONS = {
+    "wrong_word": ("That did not sound like the word", "The recording did not match the word shown, so it was not scored. "
+                                                       "Say only that word, close to the microphone, then try again."),
     "correct": ("Sounds good", "The word sounded acceptable. Move on to the next word, or record it again to confirm."),
     "needs_practice": ("Needs practice", "The word was likely mispronounced. Start with the highlighted sound: "
                                           "it is the one this word practises."),
@@ -116,12 +125,19 @@ def result_payload(res):
     mid = (res["target_start_sec"] + res["target_end_sec"]) / 2
     half = max((res["target_end_sec"] - res["target_start_sec"]) / 2, 0.03)
     tm = res["timings"]
+    wc = res.get("word_check") or {}
+    word_check = None
+    if wc:
+        word_check = {"passed": wc["passed"], "score": round(wc["score"], 2),
+                      "closest_other": KNOWN_WORDS.get(wc["closest_other"], wc["closest_other"]),
+                      "closest_other_score": round(wc["closest_other_score"], 2)}
     return {
         "decision": res["decision"], "title": title, "message": message,
         "p_mis": res["p_mis"], "threshold": res["threshold"], "band": res["band"],
         "tip_html": isolate_arabic(res["tip_en"]), "target_letter": res["target_letter"],
         "target_found": found, "target_start": max(mid - half, 0.0), "target_end": mid + half,
         "duration": res["duration_sec"], "envelope": envelope(res["audio"]),
+        "trimmed": bool(res.get("trimmed")), "word_check": word_check,
         "details": {
             "model": res["model"],
             "baseline": "mispronounced" if res["baseline_pred"] else "correct",
@@ -179,7 +195,7 @@ def check(prompt_id: str = Form(...), audio: UploadFile = File(...)):
         tmp.write(data)
         tmp.close()
         with MODEL_LOCK:
-            res = COACH.predict(tmp.name, prompt_id)
+            res = COACH.predict(tmp.name, prompt_id, guards=True)
         return result_payload(res)
     except ValueError as e:
         return error(422, friendly(e))

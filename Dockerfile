@@ -24,7 +24,7 @@ RUN python -c "from member_b.model import Recognizer; r = Recognizer('cpu'); pri
 # Member C decision rule and fitted classifiers, Member D pipeline and app, Member A prompts
 COPY member_c/__init__.py member_c/decision.py member_c/
 COPY runs/final/config.json runs/final/model_H.joblib runs/final/model_S.joblib runs/final/
-COPY member_d/__init__.py member_d/pipeline.py member_d/integration_test.py member_d/app_check.py member_d/
+COPY member_d/__init__.py member_d/pipeline.py member_d/checks.py member_d/integration_test.py member_d/app_check.py member_d/
 COPY docs/prompts.csv docs/
 COPY web/ web/
 COPY app.py .
