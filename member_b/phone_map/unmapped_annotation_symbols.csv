@@ -1,0 +1,15 @@
+﻿annotation_symbol,model_token,mapping_status,notes
+SIL,DROP,confirmed_drop,Silence marker; excluded from phoneme sequence.
+آ,,needs_review,Hamza with madd; requires a sequence-level phonetic representation.
+أ,a,needs_review,Hamza-bearing alif; do not assume it maps to the same token as bare hamza without checking the model's phoneme convention.
+إ,e,needs_review,Hamza-bearing alif; verify against the model's phoneme convention.
+ا,,needs_context,May represent long /aː/ or part of another orthographic/phonetic sequence.
+اً,n,needs_context,Fathatan ending; may correspond to more than one phone depending on transcription policy.
+ة,,needs_context,Realization depends on linguistic context and annotation convention.
+ث,th,candidate_to_verify,Candidate model token previously noted: ^. Verify against the exact tokenizer inventory.
+ذ,z,candidate_to_verify,Candidate model token previously noted: *. Verify against the exact tokenizer inventory.
+ش,sh,candidate_to_verify,Candidate model token previously noted: $. Verify against the exact tokenizer inventory.
+لا,la,needs_sequence_mapping,One annotation token may correspond to a multi-phone sequence; a one-to-one CSV mapping may be insufficient.
+و,w,needs_context,May represent consonant /w/ or long vowel /uː/.
+ى,y,needs_context,Often represents a long-vowel value; verify dataset transcription policy and model labels.
+ي,ya,needs_context,May represent consonant /j/ or long vowel /iː/.

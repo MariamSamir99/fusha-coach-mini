@@ -8,6 +8,12 @@
 #   pip install -r requirements.txt -r requirements-ml.txt
 #
 torch>=2.2
-transformers>=4.40
+transformers==4.57.0
 librosa>=0.10
 huggingface_hub>=0.23
+# versions used by member_b notebook (WavLM + CROTTC Conformer, SpeechBrain)
+speechbrain==1.0.3
+HyperPyYAML==1.2.2
+ruamel.yaml<0.19
+scipy>=1.11
+pyarrow>=14

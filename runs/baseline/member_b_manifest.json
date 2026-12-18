@@ -1,0 +1,46 @@
+{
+  "project": "FushaCoach Mini",
+  "role": "Member B",
+  "created_utc": "2026-12-12T09:32:59+00:00",
+  "model_id": "Haopeng/iqra_CROTTC_conf_k3",
+  "model_revision": "d2a53bc27774881dea55429332b422cbd6565c7c",
+  "yaml_sha1_original": "d6f3fcb11b74922ccd2260f93519509b5d4673bc",
+  "yaml_sha1_patched": "35c244df8e8c1b33372ea60540ae4d9d228baf45",
+  "ifmdd_commit": "cca150ec4ff00e01d61a613092d1d178e661dfb2",
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "speechbrain": "1.0.3",
+    "transformers": "4.57.0"
+  },
+  "device": "cuda",
+  "blank_id": 0,
+  "sec_per_frame": 0.02005789358687167,
+  "targets": [
+    "H",
+    "E"
+  ],
+  "pairs": {
+    "H": "h",
+    "E": "<"
+  },
+  "drop_tokens": [
+    "<blank>",
+    "<bos>",
+    "<eos>",
+    "<unk>",
+    "sil",
+    "sp"
+  ],
+  "utt_id": "sha1(path with / separators)[:12]",
+  "split_source": "PROVISIONAL speaker split (not Member A)",
+  "token_mode": "space",
+  "counts": {
+    "annotations": 818,
+    "inference_ok": 818,
+    "inference_errors": 0,
+    "phone_occurrences": 15673,
+    "target_occurrences": 1994
+  },
+  "forced_alignment_failures": 0
+}
