@@ -7,6 +7,7 @@ preprocessing/features and Member C's saved models and decision rule, so the app
 from the evaluated numbers (checked by member_d/integration_test.py and member_d/app_check.py). For live
 recordings two guards from member_d/checks.py run first: silence trim and the word check.
 """
+import csv
 import html
 import os
 import re
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from member_d.pipeline import CONTRAST_INFO, FushaCoach
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
+OUT = Path(os.getenv("FUSHA_OUT_DIR", "/out"))  # the grading runner mounts /out; one CSV row per check, no audio
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 AUDIO_SUFFIXES = {".wav", ".flac", ".ogg", ".oga", ".opus", ".mp3", ".m4a", ".mp4", ".aac", ".webm", ".weba"}
 
@@ -175,6 +178,27 @@ def prompts():
     return {"contrasts": contrasts, "prompts": items}
 
 
+def log_check(prompt_id, payload):
+    """Append one line to /out/session_log.csv when /out exists. Never fails a request, never stores audio."""
+    if not OUT.is_dir():
+        return
+    try:
+        path = OUT / "session_log.csv"
+        new = not path.exists()
+        wc = payload.get("word_check") or {}
+        row = [time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), prompt_id, payload["decision"],
+               f'{payload["p_mis"]:.3f}', wc.get("passed", ""), payload["trimmed"], f'{payload["duration"]:.2f}',
+               payload["details"]["latency_ms"].get("total", "")]
+        with open(path, "a", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(["utc_time", "prompt_id", "decision", "p_mis", "word_check_passed", "silence_trimmed",
+                            "duration_sec", "total_ms"])
+            w.writerow(row)
+    except OSError:
+        pass
+
+
 def error(status, message):
     return JSONResponse(status_code=status, content={"error": message})
 
@@ -196,7 +220,9 @@ def check(prompt_id: str = Form(...), audio: UploadFile = File(...)):
         tmp.close()
         with MODEL_LOCK:
             res = COACH.predict(tmp.name, prompt_id, guards=True)
-        return result_payload(res)
+        payload = result_payload(res)
+        log_check(prompt_id, payload)
+        return payload
     except ValueError as e:
         return error(422, friendly(e))
     except subprocess.CalledProcessError:
