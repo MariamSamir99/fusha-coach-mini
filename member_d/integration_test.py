@@ -41,6 +41,9 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--latency", type=int, default=0, help="also time N clips and write member_d/latency.md")
     ap.add_argument("--report", default=str(ROOT / "member_d" / "integration_report.md"))
+    ap.add_argument("--tol", type=float, default=TOL,
+                    help="largest allowed |p_mis| difference; 1e-6 on the machine that produced preds.csv, "
+                         "about 1e-4 across operating systems / CPU kernels (e.g. inside Docker)")
     args = ap.parse_args()
 
     p = pd.read_csv(args.preds, keep_default_na=False)
@@ -52,11 +55,13 @@ def main():
     for i, (_, r) in enumerate(rows.iterrows(), 1):
         res = coach.predict_word(Path(args.audio_dir) / r["audio_path"], r["text"], r["contrast"])
         timings.append(res["timings"])
-        ok = (res["decision"] == r["decision"] and res["pred"] == int(r["pred"])
-              and res["abstain"] == int(r["abstain"]) and abs(res["p_mis"] - float(r["p_mis"])) <= TOL)
+        same_decision = (res["decision"] == r["decision"] and res["pred"] == int(r["pred"])
+                         and res["abstain"] == int(r["abstain"]))
+        ok = same_decision and abs(res["p_mis"] - float(r["p_mis"])) <= args.tol
         out.append({"audio_path": r["audio_path"], "contrast": r["contrast"], "word": r["text"],
                     "expected": r["decision"], "demo": res["decision"], "p_expected": float(r["p_mis"]),
-                    "p_demo": res["p_mis"], "abs_diff": abs(res["p_mis"] - float(r["p_mis"])), "match": ok})
+                    "p_demo": res["p_mis"], "abs_diff": abs(res["p_mis"] - float(r["p_mis"])),
+                    "same_decision": same_decision, "match": ok})
         if i % 25 == 0 or i == len(rows):
             print(f"  {i}/{len(rows)} checked, mismatches so far: {sum(not o['match'] for o in out)}", flush=True)
 
@@ -64,8 +69,9 @@ def main():
     n_bad = int((~df["match"]).sum())
     lines = ["# Integration test - demo pipeline vs runs/final/preds.csv", "",
              f"- Recordings checked: **{len(df)}** ({'all held-out rows' if args.all else 'deterministic sample of 10'})",
-             f"- Mismatches: **{n_bad}**",
-             f"- Largest |p_mis difference|: {df['abs_diff'].max():.2e} (tolerance {TOL:.0e})",
+             f"- Mismatches: **{n_bad}** (different decision: {int((~df['same_decision']).sum())}; "
+             f"probability difference above tolerance: {int((df['abs_diff'] > args.tol).sum())})",
+             f"- Largest |p_mis difference|: {df['abs_diff'].max():.2e} (tolerance {args.tol:.0e})",
              f"- Decisions covered: {', '.join(f'{k} {v}' for k, v in df['expected'].value_counts().items())}",
              f"- Environment: Python {platform.python_version()}, {platform.system()} {platform.machine()}"
              f"{', in Docker' if os.path.exists('/.dockerenv') else ''}", ""]

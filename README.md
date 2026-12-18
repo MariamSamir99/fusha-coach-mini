@@ -67,7 +67,8 @@ from `runs/final/comparison.md`:
 The gain is real but one-sided: the classifier stops rejecting most correct learners, and in
 exchange it catches fewer errors. Label noise caps what any model can reach on this corpus (Member A
 estimates F1 near 0.75-0.80 at best). The demo returns exactly the decisions in
-`runs/final/preds.csv` (323 of 323 held-out rows), in about 0.3 s per clip on a laptop CPU.
+`runs/final/preds.csv` (323 of 323 held-out rows), in about 0.3 s per clip on a laptop CPU, and the
+Docker container returns the same 323 decisions (`member_d/integration_report_docker.md`).
 
 ---
 

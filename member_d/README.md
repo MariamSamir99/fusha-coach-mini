@@ -12,6 +12,7 @@ that match the report.
 | Integration test | `member_d/integration_test.py` -> `integration_report.md` | all 323 held-out rows: **0 mismatches** against `runs/final/preds.csv` (largest probability difference 2e-16) |
 | Latency | `member_d/latency.md` | mean 280 ms, p95 470 ms per clip on a laptop CPU; recogniser load about 8 s at start-up |
 | Packaging | `Dockerfile`, `requirements-docker.txt`, `.dockerignore` | CPU image, recogniser baked in at build time, runs offline as a non-root user, health check on port 7860 |
+| Docker check | `member_d/integration_report_docker.md` | built from a clean cache (about 5.6 GB on disk, mostly torch and the 1.26 GB recogniser); container healthy, loads in about 5 s; `/check` tested with real clips; all 323 held-out rows give the **same decision** inside the container. Probabilities differ from the Windows-produced `preds.csv` by at most 1.4e-5 (different CPU kernels), so the container run uses `--tol 1e-4` |
 
 Run it: `docker build -t fusha-coach-mini .` then `docker run --rm -p 7860:7860 fusha-coach-mini`, or
 `python app.py` in a Python 3.12 environment with `requirements-docker.txt` installed (see the root README).
@@ -76,6 +77,13 @@ Design notes:
 Run 10 real files through the app and diff against `runs/*/preds.csv`.
 Any mismatch is a bug in the demo, not in the model.
 Done with every held-out row instead of 10: `python -m member_d.integration_test --all` (default: a fixed 10-clip sample).
+Inside Docker, with the corpus mounted read-only:
+
+```powershell
+docker run --rm -v "${PWD}\data\raw:/data/raw:ro" -v "${PWD}\runs\final\preds.csv:/data/preds.csv:ro" `
+  fusha-coach-mini python -m member_d.integration_test --all --tol 1e-4 `
+  --preds /data/preds.csv --audio-dir /data/raw --report /tmp/integration_report.md
+```
 
 ## Packaging checklist
 
