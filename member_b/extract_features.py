@@ -8,8 +8,12 @@ FEATURES = ["p_correct","p_competitor","margin","ratio","max_confidence","entrop
 "mean_neighbour_confidence","align_ok","n_del","n_ins","n_sub","target_frames",
 "rel_position","duration_sec","num_frames","energy"]
 
-def features_from_logits(audio, text, logits, vocab, blank):
-    """One row per utterance. No label or split is accepted by this function."""
+# Target tokens judged for each contrast (Halabi-style model tokens).
+CONTRAST_TOKENS = {"H": {"H", "h"}, "S": {"S", "s"}}
+
+def features_from_logits(audio, text, logits, vocab, blank, contrast=None):
+    """One row per utterance, or per (utterance, contrast) when contrast is "H" or "S".
+    No label or split is accepted by this function."""
     id2tok={v:k for k,v in vocab.items()}
     ref=canonical(text)
     spans=decode(logits,id2tok,blank)
@@ -28,6 +32,12 @@ def features_from_logits(audio, text, logits, vocab, blank):
     def posterior(token, segment):
         return float(segment[:,groups[token]].sum(axis=1).mean()) if token in groups else 0.
     targets=[i for i in ri if ref[i] in TARGET]
+    if contrast is not None:
+        if contrast not in CONTRAST_TOKENS:
+            raise ValueError(f"Unknown contrast {contrast!r}; use one of {sorted(CONTRAST_TOKENS)}")
+        targets=[i for i in targets if ref[i] in CONTRAST_TOKENS[contrast]]
+        if not targets:
+            raise ValueError(f"{text!r} has no {contrast} target phone")
     candidates=targets or ri or list(range(len(ref)))
     results=[]
     for i in candidates:
@@ -58,13 +68,14 @@ def features_from_logits(audio, text, logits, vocab, blank):
           align_ok=int(j is not None),n_del=local.count("del"),n_ins=local_ins,n_sub=local.count("sub"),
           target_frames=frames,rel_position=i/max(1,len(ref)-1),
           duration_sec=len(audio)/16000,num_frames=len(probs),energy=float(np.mean(np.square(audio))))
-        results.append((f,op,i))
+        results.append((f,op,i,lo,end))
     # Worst acoustic margin; fixed tie-break. H+S retains one word-level row.
-    f,_,chosen=min(results,key=lambda r:(r[0]["margin"],r[2]))
-    mismatch=any(op!="match" for _,op,_ in results) if targets else bool(cedits)
+    f,_,chosen,c_lo,c_end=min(results,key=lambda r:(r[0]["margin"],r[2]))
+    mismatch=any(r[1]!="match" for r in results) if targets else bool(cedits)
     return f,dict(pred=int(mismatch),p_mis=float(1-f["p_correct"]),abstain=0,
         canonical=" ".join(ref),decoded=" ".join(hyp),phone_edits=edits,ref_phones=len(ref),
-        target_token=ref[chosen],target_present=int(bool(targets)),consonant_edits=cedits)
+        target_token=ref[chosen],target_present=int(bool(targets)),consonant_edits=cedits,
+        target_frame_start=int(c_lo),target_frame_end=int(c_end))
 
 def main():
     from .run_baseline import main as run

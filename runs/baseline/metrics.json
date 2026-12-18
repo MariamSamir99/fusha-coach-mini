@@ -1,0 +1,390 @@
+{
+  "model": "MostafaMaroof/wav2vec2-arabic-phoneme-asr",
+  "revision": "9c2bc0bc8a8eff1bbd1ea529cfedd9e6da95eefc",
+  "split_sha256": "4fddfab74f736daccd53b99f8d956eb2c2a09b17615da633fb3083123fb9aae2",
+  "rows": 4841,
+  "device": "cpu",
+  "classes": [
+    0,
+    1
+  ],
+  "scope": "word-level proxy; no phoneme-level labels",
+  "batch_size": 1,
+  "rows_targets": 1739,
+  "inference_new_clips": 0,
+  "inference_mean_sec": null,
+  "inference_p95_sec": null,
+  "splits": {
+    "train": {
+      "n": 2957,
+      "macro_f1": 0.3563370349558531,
+      "precision": [
+        0.9530201342281879,
+        0.16681735985533455
+      ],
+      "recall": [
+        0.27810419114766943,
+        0.9133663366336634
+      ],
+      "confusion_matrix": [
+        [
+          710,
+          1843
+        ],
+        [
+          35,
+          369
+        ]
+      ],
+      "PER": 0.5876255264010366,
+      "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER.",
+      "per_contrast": {
+        "H": {
+          "n": 469,
+          "macro_f1": 0.5095385980479148,
+          "precision": [
+            0.9409282700421941,
+            0.20689655172413793
+          ],
+          "recall": [
+            0.547911547911548,
+            0.7741935483870968
+          ],
+          "confusion_matrix": [
+            [
+              223,
+              184
+            ],
+            [
+              14,
+              48
+            ]
+          ],
+          "PER": 0.5945223780895124,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        },
+        "S": {
+          "n": 587,
+          "macro_f1": 0.42019254813703427,
+          "precision": [
+            0.9385964912280702,
+            0.15877437325905291
+          ],
+          "recall": [
+            0.41472868217054265,
+            0.8028169014084507
+          ],
+          "confusion_matrix": [
+            [
+              214,
+              302
+            ],
+            [
+              14,
+              57
+            ]
+          ],
+          "PER": 0.6071428571428571,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        }
+      },
+      "per_target": {
+        "H": {
+          "n": 469,
+          "macro_f1": 0.5280945931981225,
+          "precision": [
+            0.9404761904761905,
+            0.21658986175115208
+          ],
+          "recall": [
+            0.5823095823095823,
+            0.7580645161290323
+          ],
+          "confusion_matrix": [
+            [
+              237,
+              170
+            ],
+            [
+              15,
+              47
+            ]
+          ],
+          "PER": 0.5945223780895124,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        },
+        "S": {
+          "n": 587,
+          "macro_f1": 0.4365585470857132,
+          "precision": [
+            0.941908713692946,
+            0.16473988439306358
+          ],
+          "recall": [
+            0.43992248062015504,
+            0.8028169014084507
+          ],
+          "confusion_matrix": [
+            [
+              227,
+              289
+            ],
+            [
+              14,
+              57
+            ]
+          ],
+          "PER": 0.6071428571428571,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        }
+      }
+    },
+    "val": {
+      "n": 984,
+      "macro_f1": 0.31122975161427935,
+      "precision": [
+        0.9623655913978495,
+        0.16165413533834586
+      ],
+      "recall": [
+        0.21108490566037735,
+        0.9485294117647058
+      ],
+      "confusion_matrix": [
+        [
+          179,
+          669
+        ],
+        [
+          7,
+          129
+        ]
+      ],
+      "PER": 0.6490376839721818,
+      "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER.",
+      "per_contrast": {
+        "H": {
+          "n": 158,
+          "macro_f1": 0.49718819477745324,
+          "precision": [
+            0.9558823529411765,
+            0.2222222222222222
+          ],
+          "recall": [
+            0.48148148148148145,
+            0.8695652173913043
+          ],
+          "confusion_matrix": [
+            [
+              65,
+              70
+            ],
+            [
+              3,
+              20
+            ]
+          ],
+          "PER": 0.6235294117647059,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        },
+        "S": {
+          "n": 202,
+          "macro_f1": 0.38739186636173806,
+          "precision": [
+            0.9454545454545454,
+            0.19047619047619047
+          ],
+          "recall": [
+            0.30409356725146197,
+            0.9032258064516129
+          ],
+          "confusion_matrix": [
+            [
+              52,
+              119
+            ],
+            [
+              3,
+              28
+            ]
+          ],
+          "PER": 0.68,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        }
+      },
+      "per_target": {
+        "H": {
+          "n": 158,
+          "macro_f1": 0.5168195718654434,
+          "precision": [
+            0.9583333333333334,
+            0.23255813953488372
+          ],
+          "recall": [
+            0.5111111111111111,
+            0.8695652173913043
+          ],
+          "confusion_matrix": [
+            [
+              69,
+              66
+            ],
+            [
+              3,
+              20
+            ]
+          ],
+          "PER": 0.6235294117647059,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        },
+        "S": {
+          "n": 202,
+          "macro_f1": 0.39593301435406697,
+          "precision": [
+            0.9473684210526315,
+            0.19310344827586207
+          ],
+          "recall": [
+            0.3157894736842105,
+            0.9032258064516129
+          ],
+          "confusion_matrix": [
+            [
+              54,
+              117
+            ],
+            [
+              3,
+              28
+            ]
+          ],
+          "PER": 0.68,
+          "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+        }
+      }
+    }
+  },
+  "test_metrics_deferred": true,
+  "primary_split": "val",
+  "macro_f1": 0.31122975161427935,
+  "precision": [
+    0.9623655913978495,
+    0.16165413533834586
+  ],
+  "recall": [
+    0.21108490566037735,
+    0.9485294117647058
+  ],
+  "confusion_matrix": [
+    [
+      179,
+      669
+    ],
+    [
+      7,
+      129
+    ]
+  ],
+  "PER": 0.6490376839721818,
+  "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER.",
+  "per_contrast": {
+    "H": {
+      "n": 158,
+      "macro_f1": 0.49718819477745324,
+      "precision": [
+        0.9558823529411765,
+        0.2222222222222222
+      ],
+      "recall": [
+        0.48148148148148145,
+        0.8695652173913043
+      ],
+      "confusion_matrix": [
+        [
+          65,
+          70
+        ],
+        [
+          3,
+          20
+        ]
+      ],
+      "PER": 0.6235294117647059,
+      "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+    },
+    "S": {
+      "n": 202,
+      "macro_f1": 0.38739186636173806,
+      "precision": [
+        0.9454545454545454,
+        0.19047619047619047
+      ],
+      "recall": [
+        0.30409356725146197,
+        0.9032258064516129
+      ],
+      "confusion_matrix": [
+        [
+          52,
+          119
+        ],
+        [
+          3,
+          28
+        ]
+      ],
+      "PER": 0.68,
+      "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+    }
+  },
+  "per_target": {
+    "H": {
+      "n": 158,
+      "macro_f1": 0.5168195718654434,
+      "precision": [
+        0.9583333333333334,
+        0.23255813953488372
+      ],
+      "recall": [
+        0.5111111111111111,
+        0.8695652173913043
+      ],
+      "confusion_matrix": [
+        [
+          69,
+          66
+        ],
+        [
+          3,
+          20
+        ]
+      ],
+      "PER": 0.6235294117647059,
+      "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+    },
+    "S": {
+      "n": 202,
+      "macro_f1": 0.39593301435406697,
+      "precision": [
+        0.9473684210526315,
+        0.19310344827586207
+      ],
+      "recall": [
+        0.3157894736842105,
+        0.9032258064516129
+      ],
+      "confusion_matrix": [
+        [
+          54,
+          117
+        ],
+        [
+          3,
+          28
+        ]
+      ],
+      "PER": 0.68,
+      "per_note": "Canonical-reference phone edit rate; not annotated actual-pronunciation PER."
+    }
+  }
+}

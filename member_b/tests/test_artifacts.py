@@ -44,3 +44,10 @@ def test_synthetic_artifact_contract(tmp_path, monkeypatch):
     assert np.isfinite(f[run_baseline.FEATURES]).all().all()
     assert report["rows"]==6 and report["test_metrics_deferred"] and "test" not in report["splits"]
     assert set(report["splits"])=={"train","val"}
+    t=pd.read_parquet("private_test/features_targets.parquet")
+    pt=pd.read_csv("private_test/baseline/preds_targets.csv")
+    # four H+S words give eight rows; the no-target word gives none
+    assert len(t)==len(pt)==8 and sorted(t.contrast.unique())==["H","S"]
+    assert (t.word_contrast=="H+S").all() and np.isfinite(t[run_baseline.FEATURES]).all().all()
+    assert set(pt[pt.contrast=="H"].target_token)=={"H"} and set(pt[pt.contrast=="S"].target_token)=={"S"}
+    assert report["rows_targets"]==8 and report["batch_size"]==2

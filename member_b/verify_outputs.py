@@ -29,6 +29,16 @@ def main():
     assert report["rows"]==len(ft) and report["split_sha256"]==expected
     assert report["test_metrics_deferred"] and "test" not in report["splits"]
     assert report["device"] in ("cpu","cuda")
-    print("PASS: frozen split, 4,841 rows, metadata, 16 finite features, baseline predictions and held-out test policy.")
+    # per-(utterance, contrast) table used by Member C and the demo
+    ftt=pd.read_parquet("data/features_targets.parquet")
+    prt=pd.read_csv("runs/baseline/preds_targets.csv",keep_default_na=False,dtype={"speaker_id":str})
+    want=[(a,c) for a,tag in zip(split.audio_path,split.contrast) for c in tag.split("+") if c]
+    assert list(zip(ftt.audio_path,ftt.contrast))==want==list(zip(prt.audio_path,prt.contrast))
+    assert np.isfinite(ftt[FEATURES].to_numpy(dtype=float)).all()
+    assert all(t in {"H","h"} for t in prt[prt.contrast=="H"].target_token)
+    assert all(t in {"S","s"} for t in prt[prt.contrast=="S"].target_token)
+    assert report["rows_targets"]==len(ftt) and report["batch_size"]==1
+    print(f"PASS: frozen split, 4,841 rows, metadata, 16 finite features, baseline predictions and held-out test policy; "
+          f"{len(ftt)} per-contrast rows (H {int((ftt.contrast=='H').sum())}, S {int((ftt.contrast=='S').sum())}), batch size 1.")
 if __name__=="__main__":
     main()

@@ -34,3 +34,18 @@ def test_no_target_and_deletion():
     f,p=features_from_logits(np.ones(1600),"نعم",logits,vocab,0)
     assert p["target_present"]==0 and p["pred"]==1 and f["align_ok"]==0
     assert np.isfinite([f[k] for k in FEATURES]).all()
+
+def test_contrast_selects_its_own_target():
+    vocab={"[PAD]":0,"H":1,"h":2,"S":3,"s":4,"a":5,"b":6,"aa":7,"[UNK]":8}
+    ids=[3,3,0,5,0,6,0,7,0,2,2]   # S a b aa h: S is right, H was said as h
+    logits=np.full((len(ids),len(vocab)),-5.)
+    logits[np.arange(len(ids)),ids]=5.
+    fh,ph=features_from_logits(np.ones(3200),"صباح",logits,vocab,0,contrast="H")
+    fs,ps=features_from_logits(np.ones(3200),"صباح",logits,vocab,0,contrast="S")
+    assert ph["target_token"]=="H" and ph["pred"]==1
+    assert ps["target_token"]=="S" and ps["pred"]==0
+    assert fs["p_correct"]>fs["p_competitor"] and fh["p_competitor"]>fh["p_correct"]
+    assert 0<=ps["target_frame_start"]<ps["target_frame_end"]<=len(ids)
+    import pytest
+    with pytest.raises(ValueError):
+        features_from_logits(np.ones(3200),"نعم",logits,vocab,0,contrast="H")

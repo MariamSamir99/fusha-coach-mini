@@ -35,6 +35,8 @@ def main():
     expected=s.with_suffix(".csv.sha256")
     if expected.exists() and expected.read_text().strip() not in (digest,normalized):
         raise RuntimeError("Frozen split hash mismatch")
+    # record the hash that matched the frozen value (the committed file has CRLF line ends)
+    split_hash=expected.read_text().strip() if expected.exists() else normalized
     df=pd.read_csv(s,keep_default_na=False,dtype={"audio_path":str,"speaker_id":str})
     assert df.audio_path.is_unique and set(df.label)=={0,1}
     for word in df.text.unique(): canonical(word)
@@ -45,9 +47,11 @@ def main():
     rec=Recognizer(args.device)
     print("device",rec.device,"target vocab",{t:rec.vocab[t] for t in "HhSs"},flush=True)
     pre_hash=hashlib.sha256(Path(__file__).with_name("preprocess.py").read_bytes()).hexdigest()[:12]
-    cache=Path("data/_logits")/REVISION[:12]/(pre_hash+"_"+rec.device+"_fp32")
+    # Padding in a batch changes the logits slightly; the demo runs one clip at a time,
+    # so the cache is keyed by batch size and the reported numbers use --batch-size 1.
+    cache=Path("data/_logits")/REVISION[:12]/(pre_hash+"_"+rec.device+"_fp32_bs"+str(args.batch_size))
     cache.mkdir(parents=True,exist_ok=True)
-    rows=[]; preds=[]; timings=[]; processed=0
+    rows=[]; preds=[]; rows_t=[]; preds_t=[]; timings=[]; processed=0
     start=time.perf_counter()
     for k in range(0,len(df),args.batch_size):
         batch=df.iloc[k:k+args.batch_size]
@@ -60,21 +64,36 @@ def main():
             for i,log in zip(ix,logs):
                 tmp=paths[i].with_suffix(".tmp.npy"); np.save(tmp,log); tmp.replace(paths[i])
         for (_,r),a,p in zip(batch.iterrows(),audio,paths):
-            f,q=features_from_logits(a,r.text,np.load(p),rec.vocab,rec.blank)
+            log=np.load(p)
+            f,q=features_from_logits(a,r.text,log,rec.vocab,rec.blank)
             meta={c:r[c] for c in ["audio_path","speaker_id","split","label","contrast"]}
             rows.append({**meta,**f}); preds.append({**meta,**q})
+            # One row per (utterance, contrast): H+S words give an H row and an S row,
+            # each judged on its own target phone (docs/decisions.md, 2026-11-26 and 2026-12-18).
+            for c in [x for x in str(r.contrast).split("+") if x]:
+                ft,qt=features_from_logits(a,r.text,log,rec.vocab,rec.blank,contrast=c)
+                mt={**meta,"contrast":c,"word_contrast":r.contrast,"text":r.text}
+                rows_t.append({**mt,**ft}); preds_t.append({**mt,**qt})
         processed+=len(batch)
         if k==0 or processed%128<args.batch_size or processed==len(df):
             print(f"{processed}/{len(df)} ({time.perf_counter()-start:.1f}s)",flush=True)
     ft=pd.DataFrame(rows); pr=pd.DataFrame(preds)
     assert ft.audio_path.tolist()==df.audio_path.tolist()
     assert np.isfinite(ft[FEATURES].to_numpy()).all()
+    tcols=["audio_path","speaker_id","split","label","contrast","word_contrast","text"]
+    ftt=pd.DataFrame(rows_t,columns=tcols+FEATURES) if rows_t else pd.DataFrame(columns=tcols+FEATURES)
+    prt=pd.DataFrame(preds_t)
+    assert len(ftt)==sum(len([x for x in str(c).split("+") if x]) for c in df.contrast)
+    assert np.isfinite(ftt[FEATURES].to_numpy(dtype=float)).all()
     out=Path(args.out); out.parent.mkdir(parents=True,exist_ok=True)
     runs=Path(args.runs); runs.mkdir(parents=True,exist_ok=True)
     ft.to_parquet(out,index=False)
+    ftt.to_parquet(out.with_name(out.stem+"_targets"+out.suffix),index=False)
     pr.to_csv(runs/"preds.csv",index=False,encoding="utf-8")
-    report={"model":MODEL_ID,"revision":REVISION,"split_sha256":normalized,"rows":len(ft),
+    prt.to_csv(runs/"preds_targets.csv",index=False,encoding="utf-8")
+    report={"model":MODEL_ID,"revision":REVISION,"split_sha256":split_hash,"rows":len(ft),
             "device":rec.device,"classes":[0,1],"scope":"word-level proxy; no phoneme-level labels",
+            "batch_size":args.batch_size,"rows_targets":len(ftt),
             "inference_new_clips":len(timings),"inference_mean_sec":float(np.mean(timings)) if timings else None,
             "inference_p95_sec":float(np.quantile(timings,.95)) if timings else None,"splits":{}}
     for sp in ["train","val"]+(["test"] if args.final_test else []):
@@ -82,6 +101,8 @@ def main():
         if len(sub):
             report["splits"][sp]=metrics(sub)
             report["splits"][sp]["per_contrast"]={c:metrics(sub[sub.contrast.str.contains(c,regex=False)]) for c in ["H","S"] if sub.contrast.str.contains(c,regex=False).any()}
+            subt=prt[prt.split==sp] if len(prt) else prt
+            report["splits"][sp]["per_target"]={c:metrics(subt[subt.contrast==c]) for c in ["H","S"] if len(subt) and (subt.contrast==c).any()}
     report["test_metrics_deferred"]=not args.final_test
     if "val" in report["splits"]:
         report["primary_split"]="val"
