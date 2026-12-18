@@ -1,5 +1,6 @@
 # FushaCoach Mini - demo image (CPU). Build:  docker build -t fusha-coach-mini .
 # Run:  docker run --rm -p 7860:7860 fusha-coach-mini   then open http://localhost:7860
+# Graded image: ghcr.io/moamen-elsharkawy/proj-g22:submission (kind web, port 7860, health path /)
 # The recogniser weights are downloaded once at build time, so the container runs offline.
 # No audio, annotation or feature file of the corpus is copied into the image.
 FROM python:3.12-slim
@@ -32,7 +33,9 @@ COPY app.py .
 RUN useradd --create-home --uid 1000 app && mkdir -p /tmp/matplotlib && chown -R app /tmp/matplotlib
 USER app
 
-ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 FUSHA_HOST=0.0.0.0 FUSHA_PORT=7860
+# Grading machine: read-only root filesystem, only /tmp and /out writable, /tmp empty at run time
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 FUSHA_HOST=0.0.0.0 FUSHA_PORT=7860 FUSHA_OUT_DIR=/out \
+    HOME=/tmp XDG_CACHE_HOME=/tmp/cache TORCH_HOME=/tmp/torch NUMBA_CACHE_DIR=/tmp/numba
 EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/healthz', timeout=8)"
